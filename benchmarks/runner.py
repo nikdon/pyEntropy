@@ -26,7 +26,7 @@ from pathlib import Path
 
 import numpy as np
 
-from pyentrp import entropy as ent
+import pyentrp as pe
 
 if __package__:
     from .cases import CASES, BenchmarkData, Case, make_data
@@ -52,7 +52,8 @@ def time_case(case: Case, data: BenchmarkData, repeats: int, slow: float = SLOW_
 
 def check_finite(case: Case, result: object) -> None:
     """Reject non-finite results from a benchmark function."""
-    if not np.all(np.isfinite(np.asarray(result, dtype=float))):
+    values = list(result.values()) if isinstance(result, dict) else result
+    if not np.all(np.isfinite(np.asarray(values, dtype=float))):
         raise RuntimeError(f"{case.label!r} returned non-finite values: {result!r}")
 
 
@@ -137,7 +138,7 @@ def cpu_name() -> str:
 def provenance_warnings() -> list[str]:
     """Catch the two ways a benchmark can silently measure something other than the checkout it sits in."""
     root = Path(__file__).resolve().parent.parent
-    code = Path(ent.__file__).resolve()
+    code = Path(pe.__file__).resolve()
     problems = []
     if (root / "pyentrp").is_dir() and root not in code.parents:
         problems.append(f"timing the installed pyentrp at {code.parent}, not the checkout at {root}")
@@ -158,7 +159,7 @@ def environment() -> dict[str, str]:
     """Collect package, runtime and CPU details for benchmark output."""
     return {
         "pyentrp": metadata.version("pyentrp"),
-        "pyentrp_path": str(Path(ent.__file__).resolve().parent),
+        "pyentrp_path": str(Path(pe.__file__).resolve().parent),
         "python": platform.python_version(),
         "numpy": np.__version__,
         "cpu": cpu_name(),

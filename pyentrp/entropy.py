@@ -1,1161 +1,280 @@
-import math
-import warnings
-from collections import Counter
-from statistics import NormalDist
+"""The deprecated 2.x API, translated to version 3.
+
+Code written for 2.x, ``from pyentrp import entropy as ent``, keeps its names, signatures, defaults and results.
+Every function warns with DeprecationWarning and names its replacement; in these expressions ``pe`` is ``pyentrp``.
+
+Version 3 behavior applies in the following cases, mostly degenerate input for which 2.x gave no meaningful result.
+
+- NaN or infinity raises ValueError in `util_granulate_time_series`, `multiscale_entropy`,
+  `composite_multiscale_entropy` and the permutation entropies.
+- `permutation_entropy`, `multiscale_permutation_entropy` and `weighted_permutation_entropy` raise ValueError for
+  an order or delay below 1, a series without a complete window (2.x returned -0.0 or 0.0) and an order above 20.
+  Order 1 with ``normalize=True`` gives 0.0 (2.x raised ZeroDivisionError).
+- `weighted_permutation_entropy` compares integers exactly (2.x rounded them to floats first, so integers above
+  2**53 could tie). Its weights and the default tolerance of `fuzzy_entropy` no longer overflow or underflow for
+  extreme amplitudes (2.x returned 0.0 or NaN).
+- `shannon_entropy` raises ValueError for an empty series (2.x returned -0.0) and TypeError for a set or another
+  object that is not a sequence. It counts all values of a multidimensional array and the characters of bytes.
+- `time_delay_embedding` and `util_pattern_space` raise ValueError for a dimension or delay below 1.
+- `util_granulate_time_series` returns float64 also for float32 input, and like the multiscale functions raises
+  ValueError for a series that is not one-dimensional.
+"""
+
+from __future__ import annotations
+
+import inspect
+from collections.abc import Callable  # noqa: TC003 - resolve annotations at runtime
+from functools import wraps
+from typing import Any, Literal, ParamSpec, TypeVar, cast
 
 import numpy as np
-from numpy.lib.stride_tricks import sliding_window_view
+from numpy.typing import ArrayLike, NDArray  # noqa: TC002 - resolve annotations at runtime
 
-# largest pattern space (order! or classes ** order) counted with np.bincount; larger spaces use np.unique.
-_BINCOUNT_MAX_PATTERNS = 1_000_000
+import pyentrp as pe
+from pyentrp._common.validation import check_integer, validate_series, warn
+from pyentrp.measures.sample import count_template_matches
+
+__all__ = [
+    "composite_multiscale_entropy",
+    "dispersion_entropy",
+    "fuzzy_entropy",
+    "multiscale_entropy",
+    "multiscale_permutation_entropy",
+    "permutation_entropy",
+    "rcmse",
+    "refined_composite_multiscale_entropy",
+    "sample_entropy",
+    "shannon_entropy",
+    "time_delay_embedding",
+    "util_granulate_time_series",
+    "util_pattern_space",
+    "weighted_permutation_entropy",
+]
+
+P = ParamSpec("P")
+R = TypeVar("R")
+
+_SAMPLE_MEASURE = "pe.Measure(pe.TemplateMatching(m=sample_length - 1, tolerance=r), pe.entropy_rate)"
+_DEFAULT_R = "where r is the tolerance (2.x default: 0.1 * np.std(x))"
 
 
-def _check_integer(name, value, minimum):
-    """Validate that `value` is an integer (booleans excluded) that is >= `minimum`.
+def _deprecated(replacement: str, note: str = "") -> Callable[[Callable[P, R]], Callable[P, R]]:
+    """Warn at the line of the caller, and add the replacement to the docstring."""
+    advice = f"``{replacement}``" + (f", {note}" if note else "")
 
-    Raises
-    ------
-    TypeError
-        If value is not an integer.
-    ValueError
-        If value is below the minimum.
+    def decorate(function: Callable[P, R]) -> Callable[P, R]:
+        @wraps(function)
+        def call(*args: P.args, **kwargs: P.kwargs) -> R:
+            warn(f"pyentrp.entropy.{function.__name__} is deprecated, use {advice}.", DeprecationWarning)
+            return function(*args, **kwargs)
 
-    """
-    if isinstance(value, bool) or not isinstance(value, (int, np.integer)):
-        raise TypeError(f"{name} must be an integer, got {type(value).__name__}.")
-    if value < minimum:
-        raise ValueError(f"{name} must be an integer >= {minimum}.")
+        if function.__doc__:  # None under python -OO
+            call.__doc__ = f"{inspect.cleandoc(function.__doc__)}\n\n.. deprecated:: 3.0\n    Use {advice}."
+        return call
+
+    return decorate
 
 
-def _validate_series(time_series):
-    """Return the time series as a 1D float array.
+def _integer(name: str, value: int, minimum: int) -> int:
+    """Check an integer as 2.x did where it validated: a bool is a mistake, not 0 or 1."""
+    if isinstance(value, bool):
+        raise TypeError(f"{name} must be an integer, got bool.")
+    return check_integer(name, value, minimum)
 
-    Raises
-    ------
-    ValueError
-        If the series is not 1D or contains NaN or infinite values.
 
-    """
-    time_series = np.asarray(time_series, dtype=float)
-
-    if time_series.ndim != 1:
+def _series(time_series: ArrayLike) -> NDArray[np.float64]:
+    """Return a 1D float array. NaN is allowed: it matches nothing."""
+    x = np.asarray(time_series, dtype=float)
+    if x.ndim != 1:
         raise ValueError("time_series must be a 1D array.")
-
-    if not np.all(np.isfinite(time_series)):
-        raise ValueError("time_series must contain only finite values.")
-
-    return time_series
+    return x
 
 
-def time_delay_embedding(time_series, embedding_dimension, delay):
-    """Calculate time-delayed embedding.
-
-    Parameters
-    ----------
-    time_series : np.ndarray
-        The input time series, shape (n_times)
-    embedding_dimension : int
-        The embedding dimension (order).
-    delay : int
-        The delay between embedded points.
-
-    Returns
-    -------
-    embedded : ndarray
-        The embedded time series with shape (n_times - (order - 1) * delay, order).
-        This is a read-only view on the input data (no copy is made), so copy it
-        before modifying it in place.
-
-    """
-    window = (embedding_dimension - 1) * delay + 1
-    view = sliding_window_view(time_series, window_shape=window)
-    return view[:, ::delay] if delay > 1 else view
+def _tolerance(time_series: ArrayLike, tolerance: float | None) -> float:
+    """Apply the 2.x default tolerance."""
+    return float(0.1 * np.std(np.asarray(time_series))) if tolerance is None else tolerance
 
 
-def util_pattern_space(time_series, lag, dim):
-    """Create a set of sequences with a given lag and dimension.
+def _scales(largest: int) -> range:
+    return range(1, check_integer("scale", largest, 0) + 1)
 
-    Parameters
-    ----------
-    time_series : np.ndarray
-        Vector or string of the sample data
-    lag : int
-        Lag between the beginning of sequences
-    dim : int
-        Dimension (number of patterns)
 
-    Returns
-    -------
-    pattern_space: np.ndarray
-        2D array of vectors
+def _sample_entropies(x: NDArray[np.float64], sample_length: int, tolerance: float) -> NDArray[np.float64]:
+    counts = count_template_matches(x, check_integer("sample_length", sample_length, 1), tolerance)
+    return -np.log(counts[1:] / counts[:-1])
 
-    Raises
-    ------
-    ValueError: If the lag is less than 1 or the result matrix exceeds the size limit.
 
-    """
-    n = len(time_series)
+def _coarse_sample_entropy(x: NDArray[np.float64], scale: int, sample_length: int, tolerance: float) -> float:
+    return _sample_entropies(pe.coarse_grain(x, scale=scale), sample_length, tolerance)[-1]
 
+
+@_deprecated("pe.time_delay_embedding(x, m=embedding_dimension, delay=delay)")
+def time_delay_embedding(time_series: ArrayLike, embedding_dimension: int, delay: int) -> NDArray[Any]:
+    """Return every window of `embedding_dimension` samples taken `delay` apart, one per row, as a read-only view."""
+    return pe.time_delay_embedding(time_series, m=embedding_dimension, delay=delay)
+
+
+@_deprecated("pe.time_delay_embedding(x, m=dim, delay=lag).astype(float)")
+def util_pattern_space(time_series: ArrayLike, lag: int, dim: int) -> NDArray[np.float64]:
+    """Return a writable float copy of the windows of `dim` samples taken `lag` apart, one per row."""
     if lag < 1:
         raise ValueError("Lag should be greater than or equal to 1.")
-
-    if lag * dim > n:
+    if lag * dim > len(np.asarray(time_series)):
         raise ValueError("Result matrix size limit exceeded. Adjust the lag or dim value.")
-
-    pattern_space = np.zeros((n - lag * (dim - 1), dim))
-    for i in range(dim):
-        pattern_space[:, i] = time_series[i * lag : i * lag + n - lag * (dim - 1)]
-
-    return pattern_space
+    return pe.time_delay_embedding(time_series, m=dim, delay=lag).astype(float)
 
 
-def util_granulate_time_series(time_series, scale):
-    """Extract coarse-grained time series.
+@_deprecated("pe.coarse_grain(x, scale=scale)")
+def util_granulate_time_series(time_series: ArrayLike, scale: int) -> NDArray[np.float64]:
+    """Return the means of the non-overlapping blocks of `scale` samples, as a new float array."""
+    return pe.coarse_grain(time_series, scale=scale)
 
-    Parameters
-    ----------
-    time_series : np.ndarray
-        Time series
-    scale : int
-        Scale factor
 
-    Returns
-    -------
-    cts : np.ndarray
-        Array of coarse-grained time series with a given scale factor
+@_deprecated("pe.shannon_entropy(x)")
+def shannon_entropy(time_series: ArrayLike) -> np.float64:
+    """Return the Shannon entropy in bits of the frequencies of the values or characters."""
+    return np.float64(pe.shannon_entropy(time_series))
 
+
+@_deprecated(
+    "pe.sample_entropy(x, m=sample_length - 1, tolerance=r)",
+    f"which is the last entry of this result, {_DEFAULT_R}",
+)
+def sample_entropy(time_series: ArrayLike, sample_length: int, tolerance: float | None = None) -> NDArray[np.float64]:
+    """Return the sample entropy in nats of every template length up to `sample_length`.
+
+    Entry k is -log(N[k + 1] / N[k]), where N[k] counts the pairs of windows of `sample_length` samples whose first
+    k values differ by less than the tolerance, and N[0] = n (n - 1) / 2. The tolerance defaults to 0.1 * std.
     """
-    if not isinstance(time_series, np.ndarray):
-        time_series = np.array(time_series)
-
-    n = time_series.shape[0]
-    b = n // scale
-    cts = np.mean(time_series[: b * scale].reshape(b, scale), axis=1)
-    return cts
+    return _sample_entropies(_series(time_series), sample_length, _tolerance(time_series, tolerance))
 
 
-def shannon_entropy(time_series):
-    """Calculate Shannon Entropy of the sample data.
+@_deprecated(
+    f"pe.multiscale(x, measure={_SAMPLE_MEASURE}, scales=range(1, maxscale + 1))",
+    _DEFAULT_R + " and maxscale defaults to len(x)",
+)
+def multiscale_entropy(
+    time_series: ArrayLike, sample_length: int, tolerance: float | None = None, maxscale: int | None = None
+) -> NDArray[np.float64]:
+    """Return the sample entropy of the coarse-grained series at the scales 1 to `maxscale`.
 
-    Parameters
-    ----------
-    time_series: np.ndarray | list[str]
-        Vector or string of the sample data
-
-    Returns
-    -------
-    ent: float
-        The Shannon Entropy as float value
-
+    The tolerance defaults to 0.1 * std of the series, and `maxscale` to its length.
     """
-    if isinstance(time_series, str):
-        # calculate frequency counts
-        counter = Counter(time_series)
-        total_count = len(time_series)
-
-        # calculate frequencies and Shannon entropy
-        ent = 0.0
-        for count in counter.values():
-            freq = count / total_count
-            ent += freq * np.log2(freq)
-
-        ent = -ent
-        return ent
-
-    # calculate frequency counts
-    _, counts = np.unique(time_series, return_counts=True)
-    total_count = len(time_series)
-
-    # calculate frequencies and Shannon entropy
-    frequencies = counts / total_count
-    ent = -np.sum(frequencies * np.log2(frequencies))
-
-    return ent
+    radius = _tolerance(time_series, tolerance)
+    x = _series(time_series)
+    scales = _scales(len(x) if maxscale is None else maxscale)
+    return np.array([_coarse_sample_entropy(x, scale, sample_length, radius) for scale in scales], dtype=float)
 
 
-def _count_template_matches(time_series, sample_length, tolerance, chunk_size=32):
-    """Count template matches of lengths 0 to sample_length using Chebyshev norm.
-
-    Parameters
-    ----------
-    time_series : np.ndarray
-        Time series, 1-d vector.
-    sample_length : int
-        Length of longest template vector.
-    tolerance : float
-        Strict upper bound on the Chebyshev distance between templates,
-        in the same units as the time series.
-    chunk_size : int, optional
-        Number of templates compared against all later templates at once.
-        Larger chunks mean fewer Python-level iterations but a larger
-        temporary (about chunk_size * n * 8 bytes). Does not change the result.
-
-    Returns
-    -------
-    N_temp : np.ndarray
-        Array of length sample_length + 1, where N_temp[0] = n * (n - 1) / 2
-        and n is the series length. For k >= 1, N_temp[k] counts matching
-        unordered pairs of length-k prefixes of full sample_length windows,
-        excluding self-matches. These counts are zero if fewer than two full
-        windows are available.
-
-    """
-    if sample_length < 1:
-        raise ValueError("sample_length must be a positive integer.")
-
-    # Floating point input avoids wrap-around in the differences of unsigned integer series
-    time_series = np.asarray(time_series, dtype=float)
-
-    n = len(time_series)
-    n_win = n - sample_length + 1  # number of full-length windows
-
-    N_temp = np.zeros(sample_length + 1)
-    N_temp[0] = n * (n - 1) / 2
-    if n_win <= 1:
-        return N_temp
-
-    # triu_full[r, c] is True when c >= r, i.e. when the second window starts after the first
-    triu_full = np.triu(np.ones((chunk_size + sample_length - 1,) * 2, dtype=np.bool_))
-
-    # windows start .. end - 1 (rows) are compared with all later windows (columns)
-    for start in range(0, n_win - 1, chunk_size):
-        end = min(start + chunk_size, n_win - 1)
-        b_len = end - start
-        w_len = n_win - start - 1
-
-        # B[r, c] is True when |x[start + r] - x[start + 1 + c]| < tolerance. Entry (r + t, c + t)
-        # is then the match of the pair (start + r, start + 1 + c) at offset t inside the templates
-        diff = np.subtract(time_series[start : end + sample_length - 1, None], time_series[None, start + 1 :])
-        np.abs(diff, out=diff)
-        B = diff < tolerance
-
-        # keep only pairs whose second window starts after the first (no self- or double-matches)
-        sq = min(b_len + sample_length - 2, B.shape[1])
-        if sq > 0:
-            B[:, :sq] &= triu_full[: B.shape[0], :sq]
-
-        cur = B[:b_len, :w_len].copy()
-        N_temp[1] += np.count_nonzero(cur)
-
-        # extend the matches one sample at a time; `cur` can only shrink
-        for length in range(2, sample_length + 1):
-            s = length - 1
-            cur &= B[s : b_len + s, s : w_len + s]
-            c = np.count_nonzero(cur)
-            if c == 0:
-                break
-            N_temp[length] += c
-
-    return N_temp
+@_deprecated("pe.permutation_entropy(x, order=order, delay=delay, normalize=normalize)")
+def permutation_entropy(time_series: ArrayLike, order: int = 3, delay: int = 1, normalize: bool = False) -> float:
+    """Return the permutation entropy in bits, or between 0 and 1 if normalized."""
+    return pe.permutation_entropy(time_series, order=order, delay=delay, normalize=normalize)
 
 
-def sample_entropy(time_series, sample_length, tolerance=None):
-    """Calculate the sample entropy of degree m of a time_series.
-
-    This method uses Chebyshev norm.
-    It is quite fast for random data but can be slower is there is
-    structure in the input time series.
-
-    Parameters
-    ----------
-    time_series : np.ndarray
-        Time series, 1-d vector
-    sample_length : int
-        length of longest template vector
-    tolerance : float, optional
-        Strict upper bound on the Chebyshev distance between templates,
-        in the same units as the time series. Defaults to 0.1 * std(time_series).
-
-    Returns
-    -------
-    sampen: np.ndarray
-        Array of length sample_length in nats. SE[k] is -log(N[k+1] / N[k]),
-        where N[k] counts matching pairs of length-k prefixes of full
-        sample_length windows, excluding self-matches, and
-        N[0] = n * (n - 1) / 2 for a series of length n. A zero numerator
-        with a positive denominator yields inf; two zero counts yield NaN.
-
-    Warns
-    -----
-    RuntimeWarning
-        For zero match counts, under NumPy's default error settings.
-
-    Notes
-    -----
-    The parameter 'sample_length' is equal to m + 1 in Ref[1].
-
-    References
-    ----------
-    .. [1] http://en.wikipedia.org/wiki/Sample_Entropy
-    .. [2] http://physionet.incor.usp.br/physiotools/sampen/
-    .. [3] Madalena Costa, Ary Goldberger, CK Peng. Multiscale entropy analysis of biological signals
-
-    """
-    if not isinstance(time_series, np.ndarray):
-        time_series = np.array(time_series)
-
-    if tolerance is None:
-        tolerance = 0.1 * np.std(time_series)
-
-    N_temp = _count_template_matches(time_series, sample_length, tolerance)
-    sampen = -np.log(N_temp[1:] / N_temp[:-1])
-    return sampen
-
-
-def multiscale_entropy(time_series, sample_length, tolerance=None, maxscale=None):
-    """Calculate Multiscale Entropy considering different time-scales of the time series.
-
-    Parameters
-    ----------
-    time_series : np.ndarray
-        Input time series for analysis.
-    sample_length : int
-        Bandwidth or group of points
-    tolerance : float
-        Tolerance value (default is 0.1 times the standard deviation of the `time_series`)
-    maxscale : int
-        Maximum timescale (default is the length of the `time_series`)
-
-    Returns
-    -------
-    mse : np.ndarray
-        Array of Multiscale Entropies
-
-    References
-    ----------
-    .. [1] http://en.pudn.com/downloads149/sourcecode/math/detail646216_en.html
-            Can be viewed at https://web.archive.org/web/20170207221539/http://en.pudn.com/downloads149/sourcecode/math/detail646216_en.html
-
-    """
-    if tolerance is None:
-        tolerance = 0.1 * np.std(time_series)
-
-    if maxscale is None:
-        maxscale = len(time_series)
-
-    mse = np.zeros(maxscale)
-    for i in range(maxscale):
-        temp = util_granulate_time_series(time_series, i + 1)
-        mse[i] = sample_entropy(temp, sample_length, tolerance)[-1]
-    return mse
-
-
-def _motif_lehmer_ids(x, order, delay):
-    """Encode the ordinal pattern of every window as an integer in [0, order! - 1].
-
-    The pattern is encoded as a Lehmer code (inversion table) in the factorial number
-    system. It is built from vectorized pairwise comparisons, so no per-window sorting
-    is needed. Ties are ranked by position (the earlier sample comes first), which
-    matches a stable argsort.
-
-    Parameters
-    ----------
-    x : np.ndarray
-        1D time series.
-    order : int
-        Pattern length (>= 1).
-    delay : int
-        Time delay between the samples of a pattern.
-
-    Returns
-    -------
-    ids : np.ndarray
-        Integer array with n - (order - 1) * delay entries (smallest unsigned dtype that
-        holds order! - 1, int64 for order >= 13).
-
-    Raises
-    ------
-    ValueError
-        If the series is too short for the given order and delay.
-
-    """
-    n = len(x)
-    n_win = n - (order - 1) * delay
-    if n_win < 0:
-        raise ValueError("time_series is too short for the given order and delay.")
-
-    if order == 1:
-        return np.zeros(n_win, dtype=np.uint8)
-
-    # comps[k - 1][i] == 1 when x[i + k * delay] < x[i]
-    comps = [(x[k * delay :] < x[: n - k * delay]).view(np.uint8) for k in range(1, order)]
-    if order == 2:
-        return comps[0]
-
-    max_id = math.factorial(order)
-    dtype = (
-        np.uint8
-        if max_id <= 256
-        else (np.uint16 if max_id <= 65536 else (np.uint32 if max_id <= 4294967296 else np.int64))
+@_deprecated(
+    "pe.multiscale(x, measure=pe.Measure(pe.OrdinalPatterns(order=m, delay=delay), pe.shannon), "
+    "scales=range(1, scale + 1))"
+)
+def multiscale_permutation_entropy(time_series: ArrayLike, m: int, delay: int, scale: int) -> NDArray[np.float64]:
+    """Return the permutation entropy of order `m` of the coarse-grained series at the scales 1 to `scale`."""
+    return np.array(
+        [pe.permutation_entropy(pe.coarse_grain(time_series, scale=k), order=m, delay=delay) for k in _scales(scale)],
+        dtype=float,
     )
 
-    # digit 0: number of later samples that are smaller than the first sample of the window
-    l_buf = comps[0][:n_win].copy()
-    for k in range(2, order):
-        l_buf += comps[k - 1][:n_win]
 
-    # digit i (radix order - i): the same count for the i-th sample, Horner-style
-    lehmer = l_buf.astype(dtype)
-    for i in range(1, order - 1):
-        s = i * delay
-        n_terms = order - 1 - i
-        lehmer *= order - i
-        if n_terms == 1:
-            lehmer += comps[0][s : s + n_win]
-        else:
-            np.copyto(l_buf, comps[0][s : s + n_win])
-            for k in range(2, n_terms + 1):
-                l_buf += comps[k - 1][s : s + n_win]
-            lehmer += l_buf
-    return lehmer
+@_deprecated("pe.weighted_permutation_entropy(x, order=order, delay=delay, normalize=normalize)")
+def weighted_permutation_entropy(
+    time_series: ArrayLike, order: int = 2, delay: int = 1, normalize: bool = False
+) -> float:
+    """Return the permutation entropy with every window weighted by its variance."""
+    return pe.weighted_permutation_entropy(time_series, order=order, delay=delay, normalize=normalize)
 
 
-def _window_weights(x, order, delay):
-    """Compute unnormalized, shift-invariant variance weights of every window.
+@_deprecated(f"pe.composite_multiscale(x, measure={_SAMPLE_MEASURE}, scales=range(1, scale + 1))", _DEFAULT_R)
+def composite_multiscale_entropy(
+    time_series: ArrayLike, sample_length: int, scale: int, tolerance: float | None = None
+) -> NDArray[np.float64]:
+    """Return, for the scales 1 to `scale`, the mean sample entropy over all offsets of the coarse-graining.
 
-    Returns order**2 * var(window) for each window (computed from differences to the first
-    sample, which avoids cancellation for series with a large offset). The constant factor
-    cancels once the weights are normalized.
-
-    Parameters
-    ----------
-    x : np.ndarray
-        1D float time series.
-    order : int
-        Window length.
-    delay : int
-        Time delay between the samples of a window.
-
-    Returns
-    -------
-    weights : np.ndarray
-        Float array with n - (order - 1) * delay entries.
-
+    The tolerance defaults to 0.1 * std of the series.
     """
-    n_win = len(x) - (order - 1) * delay
-    if order == 1:
-        return np.zeros(n_win)
-
-    x0 = x[:n_win]
-    d = x[delay : delay + n_win] - x0
-    if order == 2:
-        return d * d
-
-    sum_d = d.copy()
-    sum_d2 = np.square(d)
-    for k in range(2, order):
-        np.subtract(x[k * delay : k * delay + n_win], x0, out=d)
-        sum_d += d
-        np.square(d, out=d)
-        sum_d2 += d
-
-    # order * sum(d**2) - sum(d)**2 == order**2 * var(window)
-    sum_d2 *= order
-    np.square(sum_d, out=d)
-    sum_d2 -= d
-    np.maximum(sum_d2, 0.0, out=sum_d2)
-    return sum_d2
+    radius = _tolerance(time_series, tolerance)
+    x = _series(time_series)
+    return np.array(
+        [
+            sum(_coarse_sample_entropy(x[shift:], k, sample_length, radius) / k for shift in range(k))
+            for k in _scales(scale)
+        ],
+        dtype=float,
+    )
 
 
-def permutation_entropy(time_series, order=3, delay=1, normalize=False):
-    """Calculate Permutation Entropy.
+@_deprecated(f"pe.refined_composite_multiscale(x, measure={_SAMPLE_MEASURE}, scales=range(1, scale + 1))", _DEFAULT_R)
+def rcmse(
+    time_series: ArrayLike, sample_length: int, scale: int, tolerance: float | None = None
+) -> NDArray[np.float64]:
+    """Return the refined composite multiscale entropy in nats at the scales 1 to `scale`.
 
-    Parameters
-    ----------
-    time_series : list | np.ndarray
-        Time series
-    order : int
-        Order of permutation entropy
-    delay : int
-        Time delay
-    normalize : bool
-        If True, divide by log2(factorial(m)) to normalize the entropy
-        between 0 and 1. Otherwise, return the permutation entropy in bit.
-
-    Returns
-    -------
-    pe : float
-        Permutation Entropy
-
-    References
-    ----------
-    .. [1] Massimiliano Zanin et al. Permutation Entropy and Its Main
-        Biomedical and Econophysics Applications: A Review.
-        http://www.mdpi.com/1099-4300/14/8/1553/pdf
-
-    .. [2] Christoph Bandt and Bernd Pompe. Permutation entropy — a natural
-        complexity measure for time series.
-        http://stubber.math-inf.uni-greifswald.de/pub/full/prep/2001/11.pdf
-
-    Notes
-    -----
-    Last updated (Oct 2018) by Raphael Vallat (raphaelvallat9@gmail.com):
-    - Major speed improvements
-    - Use of base 2 instead of base e
-    - Added normalization
-
-    Examples
-    --------
-    1. Permutation entropy with order 2
-
-        >>> x = [4, 7, 9, 10, 6, 11, 3]
-        >>> # Return a value between 0 and log2(factorial(order))
-        >>> round(permutation_entropy(x, order=2), 3)
-        0.918
-
-    2. Normalized permutation entropy with order 3
-
-        >>> x = [4, 7, 9, 10, 6, 11, 3]
-        >>> # Return a value comprised between 0 and 1
-        >>> round(permutation_entropy(x, order=3, normalize=True), 3)
-        0.589
-
+    At each scale, the match counts of all offsets of the coarse-graining are pooled. An entry is NaN, with a
+    RuntimeWarning, if either pooled count is 0. The tolerance defaults to 0.1 * std of the series.
     """
-    x = np.asarray(time_series)
-    # associate a unique integer in [0, order! - 1] to each ordinal pattern
-    lehmer = _motif_lehmer_ids(x, order=order, delay=delay)
-    n_motifs = math.factorial(order)
-    # return the counts
-    if n_motifs <= _BINCOUNT_MAX_PATTERNS:
-        c = np.bincount(lehmer, minlength=n_motifs)
-    else:
-        c = np.unique(lehmer, return_counts=True)[1]
-    c = c[c > 0]
-    p = c / c.sum()
-    pe = float(-np.dot(p, np.log2(p)))
-    if normalize:
-        pe /= math.log2(n_motifs)
-    return pe
-
-
-def multiscale_permutation_entropy(time_series, m, delay, scale):
-    """Calculate the Multiscale Permutation Entropy.
-
-    Parameters
-    ----------
-    time_series : np.ndarray
-        Time series for analysis
-    m : int
-        Order of permutation entropy
-    delay : int
-        Time delay
-    scale : int
-        Scale factor
-
-    Returns
-    -------
-    mspe : np.ndarray
-        Array of Multiscale Permutation Entropies
-
-    References
-    ----------
-    .. [1] Francesco Carlo Morabito et al. Multivariate Multi-Scale Permutation Entropy for
-            Complexity Analysis of Alzheimer`s Disease EEG. www.mdpi.com/1099-4300/14/7/1186
-    .. [2] http://www.mathworks.com/matlabcentral/fileexchange/37288-multiscale-permutation-entropy-mpe/content/MPerm.m
-
-    """
-    mspe = np.empty(scale)
-    for i in range(scale):
-        coarse_time_series = util_granulate_time_series(time_series, i + 1)
-        mspe[i] = permutation_entropy(coarse_time_series, order=m, delay=delay)
-    return mspe
-
-
-def weighted_permutation_entropy(time_series, order=2, delay=1, normalize=False):
-    """Calculate the weighted permutation entropy.
-
-    Weighted permutation entropy captures the information in the amplitude of a signal where
-    standard permutation entropy only measures the information in the ordinal pattern, "motif".
-
-    Parameters
-    ----------
-    time_series : list | np.ndarray
-        Time series
-    order : int
-        Order of permutation entropy
-    delay : int
-        Time delay
-    normalize : bool
-        If True, divide by log2(factorial(m)) to normalize the entropy
-        between 0 and 1. Otherwise, return the permutation entropy in bit.
-
-    Returns
-    -------
-    wpe : float
-        Weighted Permutation Entropy
-
-    References
-    ----------
-    .. [1] Bilal Fadlallah, Badong Chen, Andreas Keil, and José Príncipe
-           Phys. Rev. E 87, 022911 - Published 20 February 2013
-
-    Notes
-    -----
-    - Updated in Jun 2023 by Nikolay Donets
-    - Updated in March 2021 by Samuel Dotson (samgdotson@gmail.com)
-
-    Examples
-    --------
-    1. Weighted permutation entropy with order 2
-
-        >>> x = [4, 7, 9, 10, 6, 11, 3]
-        >>> # Return a value between 0 and log2(factorial(order))
-        >>> round(weighted_permutation_entropy(x, order=2), 3)
-        0.913
-
-    2. Normalized weighted permutation entropy with order 3
-
-        >>> x = [4, 7, 9, 10, 6, 11, 3]
-        >>> # Return a value comprised between 0 and 1
-        >>> round(weighted_permutation_entropy(x, order=3, normalize=True), 3)
-        0.547
-
-    """
-    x = np.asarray(time_series, dtype=np.float64)
-
-    lehmer = _motif_lehmer_ids(x, order=order, delay=delay)
-    weights = _window_weights(x, order=order, delay=delay)
-
-    n_motifs = math.factorial(order)
-    if n_motifs <= _BINCOUNT_MAX_PATTERNS:
-        pw = np.bincount(lehmer, weights=weights, minlength=n_motifs)
-    else:
-        _, inv = np.unique(lehmer, return_inverse=True)
-        pw = np.bincount(inv.ravel(), weights=weights)
-
-    # motifs without weight (e.g. only constant windows) contribute 0 * log(0) := 0
-    pw = pw[pw > 0]
-    if len(pw) == 0:
-        return 0.0
-    pw /= pw.sum()
-
-    wpe = float(-np.dot(pw, np.log2(pw)))
-
-    if normalize:
-        wpe /= math.log2(n_motifs)
-
-    return wpe
-
-
-def composite_multiscale_entropy(time_series, sample_length, scale, tolerance=None):
-    """Calculate Composite Multiscale Entropy.
-
-    Parameters
-    ----------
-    time_series : np.ndarray
-        Time series for analysis
-    sample_length : int
-        Number of sequential points of the time series
-    scale : int
-        Scale factor
-    tolerance : float
-        Tolerance (default = 0.1 * std(time_series))
-
-    Returns
-    -------
-    cmse : np.ndarray
-        Array of Composite Multiscale Entropies
-
-    References
-    ----------
-    .. [1] Wu, Shuen-De, et al. "Time series analysis using
-        composite multiscale entropy." Entropy 15.3 (2013): 1069-1084.
-
-    """
-    if tolerance is None:
-        tolerance = 0.1 * np.std(time_series)
-
-    cmse = np.zeros(scale)
-
-    for i in range(scale):
-        for j in range(i + 1):
-            tmp = util_granulate_time_series(time_series[j:], i + 1)
-            se = sample_entropy(tmp, sample_length, tolerance)[-1]
-            cmse[i] += se / (i + 1)
-    return cmse
-
-
-def rcmse(time_series, sample_length, scale, tolerance=None):
-    """Calculate Refined Composite Multiscale Entropy (RCMSE).
-
-    At each scale, pool template matches across all shifted series formed by
-    averaging non-overlapping blocks, discarding incomplete trailing blocks.
-
-    Parameters
-    ----------
-    time_series : np.ndarray | list
-        Time series for analysis, 1-d vector of finite values.
-    sample_length : int
-        Longest template length. Compare matches of this length with matches
-        of length sample_length - 1, as in sample_entropy.
-    scale : int
-        Maximum scale, inclusive. Each scale is a block length in samples.
-    tolerance : float, optional
-        Strict upper bound on the Chebyshev distance between templates,
-        in the same units as the time series. Defaults to 0.1 * std(time_series)
-        from the original series and remains fixed across scales.
-
-    Returns
-    -------
-    rcmse : np.ndarray
-        Array of length scale in nats; index i corresponds to scale i + 1.
-        An entry is NaN if either pooled match count is zero, including when
-        the coarse-grained series are too short to provide matching pairs.
-        (Unlike sample_entropy, a zero numerator gives NaN rather than inf.)
-
-    Raises
-    ------
-    TypeError
-        If scale or sample_length is not an integer (booleans excluded).
-    ValueError
-        If scale < 1, sample_length < 1, time_series is not 1D or contains
-        non-finite values, time_series is shorter than sample_length + 1,
-        or an explicitly supplied tolerance is not greater than 0.
-
-    Warns
-    -----
-    RuntimeWarning
-        When either pooled match count is zero at a scale; that entry is NaN.
-
-    References
-    ----------
-    .. [1] Wu, S. D., et al. "Refined composite multiscale entropy: a novel measure
-           for time series complexity analysis." IEEE Signal Processing Letters (2014).
-
-    """
-    time_series = _validate_series(time_series)
-    _check_integer("scale", scale, 1)
-    _check_integer("sample_length", sample_length, 1)
-
-    if len(time_series) < sample_length + 1:
-        raise ValueError(
-            f"Time series length ({len(time_series)}) must be at least sample_length + 1 ({sample_length + 1})."
-        )
-
-    if tolerance is None:
-        tolerance = 0.1 * np.std(time_series)
-    elif not tolerance > 0:
+    x = validate_series(time_series)
+    scale = _integer("scale", scale, 1)
+    sample_length = _integer("sample_length", sample_length, 1)
+    if len(x) < sample_length + 1:
+        raise ValueError(f"Time series length ({len(x)}) must be at least sample_length + 1 ({sample_length + 1}).")
+    if tolerance is not None and not tolerance > 0:  # the default of a constant series is 0 and is allowed
         raise ValueError("tolerance must be greater than 0.")
+    radius = _tolerance(x, tolerance)
 
-    rcmse_values = np.zeros(scale)
+    def entropy(k: int) -> float:
+        counts = np.sum(
+            [count_template_matches(pe.coarse_grain(x[shift:], scale=k), sample_length, radius) for shift in range(k)],
+            axis=0,
+        )
+        shorter, longer = counts[-2:]
+        if shorter == 0 or longer == 0:
+            warn(f"No template matches found at scale {k}. Returning NaN.", RuntimeWarning)
+            return np.nan
+        return -np.log(longer / shorter)
 
-    for i in range(scale):
-        total_matches = np.zeros(sample_length + 1)
-        for j in range(i + 1):
-            tmp = util_granulate_time_series(time_series[j:], i + 1)
-            total_matches += _count_template_matches(tmp, sample_length, tolerance)
-
-        n_m_plus_1 = total_matches[sample_length]
-        n_m = total_matches[sample_length - 1]
-
-        if n_m_plus_1 == 0 or n_m == 0:
-            warnings.warn(
-                f"No template matches found at scale {i + 1}. Returning NaN.",
-                RuntimeWarning,
-                stacklevel=2,
-            )
-            rcmse_values[i] = np.nan
-        else:
-            rcmse_values[i] = -np.log(n_m_plus_1 / n_m)
-
-    return rcmse_values
+    return np.array([entropy(k) for k in _scales(scale)])
 
 
-# Descriptive alias; `rcmse` remains the primary name.
+# the descriptive alias of 2.x
 refined_composite_multiscale_entropy = rcmse
 
 
-def _prepare_centered_T(x, order, n_vectors, inv_tol):
-    """Prepare pre-scaled, mean-centered, transposed embedding vectors for fuzzy entropy.
-
-    Parameters
-    ----------
-    x : np.ndarray
-        1D float time series.
-    order : int
-        Embedding dimension (window length).
-    n_vectors : int
-        Number of (leading) windows to use.
-    inv_tol : float
-        1 / tolerance. The vectors are scaled by it, so distances are already in units of
-        the tolerance.
-
-    Returns
-    -------
-    cent_T : np.ndarray or None
-        Array of shape (m_eff, n_vectors) with one row per coordinate, or None for
-        order == 1 (all centered windows are zero vectors).
-
-    """
-    if order == 1:
-        return None
-
-    x = x[: n_vectors + order - 1]
-    if order == 2:
-        # a centered 2-window is ((a - b) / 2, (b - a) / 2): one coordinate carries all the distance
-        c0 = (x[:-1] - x[1:]) * (0.5 * inv_tol)
-        return c0[None, :]
-
-    emb = sliding_window_view(x, order)
-    cent = (emb - np.mean(emb, axis=1, keepdims=True)) * inv_tol
-    return np.ascontiguousarray(cent.T)
+@_deprecated("pe.fuzzy_entropy(x, m=sample_length, tolerance=tolerance, exponent=n)")
+def fuzzy_entropy(
+    time_series: ArrayLike, sample_length: int = 2, tolerance: float | None = None, n: float = 2
+) -> float:
+    """Return the fuzzy entropy in nats of templates of `sample_length` samples, with exp(-(d / tolerance) ** n)."""
+    m = _integer("sample_length", sample_length, 1)
+    return pe.fuzzy_entropy(time_series, m=m, tolerance=tolerance, exponent=n)
 
 
-def _compute_phi(cent_T, exponent, chunk_size=32):
-    """Compute the mean fuzzy similarity over all unordered pairs of distinct vectors.
-
-    Parameters
-    ----------
-    cent_T : np.ndarray or None
-        Output of `_prepare_centered_T`.
-    exponent : int or float
-        Power of the exponential membership function, exp(-d ** exponent).
-    chunk_size : int, optional
-        Number of rows processed at once. Does not change the result.
-
-    Returns
-    -------
-    phi : float
-        Mean of exp(-d ** exponent) over pairs, with d the Chebyshev distance of the
-        (already tolerance-scaled) centered vectors.
-
-    """
-    if cent_T is None:
-        return 1.0
-
-    m_eff, n_vec = cent_T.shape
-    n_pairs = n_vec * (n_vec - 1) // 2
-    total = 0.0
-
-    # triu_mask[r, c] is True when c >= r, i.e. when the column vector comes after the row vector
-    triu_mask = np.triu(np.ones((chunk_size, chunk_size - 1), dtype=np.bool_))
-    flat_dist = np.empty(chunk_size * (n_vec - 1))
-    flat_tmp = np.empty(chunk_size * (n_vec - 1)) if m_eff > 1 else None
-
-    for start in range(0, n_vec - 1, chunk_size):
-        end = min(start + chunk_size, n_vec - 1)
-        b_len = end - start
-        w_len = n_vec - start - 1
-        size = b_len * w_len
-
-        dist_1d = flat_dist[:size]
-        dist = dist_1d.reshape(b_len, w_len)
-        np.subtract(cent_T[0, start:end, None], cent_T[0, start + 1 :], out=dist)
-
-        if m_eff > 1:
-            # chebyshev distance: running maximum of the absolute coordinate differences
-            np.abs(dist_1d, out=dist_1d)
-            tmp_1d = flat_tmp[:size]
-            tmp = tmp_1d.reshape(b_len, w_len)
-            for k in range(1, m_eff):
-                np.subtract(cent_T[k, start:end, None], cent_T[k, start + 1 :], out=tmp)
-                np.abs(tmp_1d, out=tmp_1d)
-                np.maximum(dist_1d, tmp_1d, out=dist_1d)
-        elif exponent != 2:
-            np.abs(dist_1d, out=dist_1d)
-
-        if exponent == 2:
-            np.square(dist_1d, out=dist_1d)
-        elif exponent != 1:
-            np.power(dist_1d, exponent, out=dist_1d)
-
-        np.negative(dist_1d, out=dist_1d)
-        np.exp(dist_1d, out=dist_1d)
-
-        # zero out pairs (row, column) with column vector <= row vector (self- and double-counts)
-        if b_len > 1:
-            dist[:, : b_len - 1] *= triu_mask[:b_len, : b_len - 1]
-
-        total += float(np.sum(dist_1d))
-
-    return total / n_pairs
-
-
-def fuzzy_entropy(time_series, sample_length=2, tolerance=None, n=2):
-    """Calculate Fuzzy Entropy (FuzzyEn) using exponential membership function.
-
-    Fuzzy entropy characterizes the regularity of a time series by replacing
-    the rigid Heaviside step boundary of sample entropy with a continuous
-    exponential membership function and centering vectors around their local means.
-
-    Parameters
-    ----------
-    time_series : np.ndarray or list
-        Input time series for analysis, 1-d vector of finite values.
-    sample_length : int, optional
-        Embedding dimension (length of template vector m). Defaults to 2.
-    tolerance : float, optional
-        Positive radius r in the same units as the time series, used in
-        exp(-(d / r)**n), where d is the Chebyshev distance between centered
-        templates. This is the form of Chen et al. (2007), without the ln(2)
-        scaling used in some later papers. Defaults to 0.2 * std(time_series).
-    n : int or float, optional
-        Weight of the fuzzy boundary (power of the exponential function).
-        Defaults to 2.
-
-    Returns
-    -------
-    fuzzyen : float
-        Negative natural logarithm of the ratio of mean similarities for
-        lengths sample_length + 1 and sample_length, in nats. Self-matches
-        are excluded. Returns 0.0 for a constant series (with the default
-        tolerance) and NaN if either mean similarity vanishes to zero.
-
-    Raises
-    ------
-    TypeError
-        If sample_length is not an integer (booleans excluded).
-    ValueError
-        If sample_length < 1, n <= 0, an explicitly supplied tolerance is not
-        greater than 0, time_series is not 1D or contains non-finite values,
-        or time_series is shorter than sample_length + 2.
-
-    Warns
-    -----
-    RuntimeWarning
-        When either mean similarity vanishes to zero; the result is NaN.
-
-    References
-    ----------
-    .. [1] Chen, W., et al. "Characterization of surface EMG signal based on fuzzy entropy."
-           IEEE Transactions on Neural Systems and Rehabilitation Engineering 15.2 (2007): 266-272.
-
-    """
-    time_series = _validate_series(time_series)
-    _check_integer("sample_length", sample_length, 1)
-
-    if not n > 0:
-        raise ValueError("n must be greater than 0.")
-
-    if len(time_series) < sample_length + 2:
-        raise ValueError(
-            f"Time series length ({len(time_series)}) must be at least sample_length + 2 ({sample_length + 2})."
-        )
-
-    if tolerance is None:
-        std = np.std(time_series)
-        if std == 0:
-            return 0.0
-        tolerance = 0.2 * std
-    elif not tolerance > 0:
-        raise ValueError("tolerance must be greater than 0.")
-
-    # both lengths use the same number of vectors (the first n_vectors windows)
-    n_vectors = len(time_series) - sample_length
-    inv_tol = 1.0 / tolerance
-
-    cent_m = _prepare_centered_T(time_series, sample_length, n_vectors, inv_tol)
-    cent_m1 = _prepare_centered_T(time_series, sample_length + 1, n_vectors, inv_tol)
-    phi_m = _compute_phi(cent_m, n)
-    phi_m1 = _compute_phi(cent_m1, n)
-
-    if phi_m1 == 0 or phi_m == 0:
-        warnings.warn(
-            "Fuzzy similarity degrees vanished to zero. Returning NaN.",
-            RuntimeWarning,
-            stacklevel=2,
-        )
-        return float(np.nan)
-
-    return float(-np.log(phi_m1 / phi_m))
-
-
-def _validate_dispersion_params(  # noqa: PLR0913
-    time_series,
-    classes,
-    order,
-    delay,
-    mapping,
-    normalize,
-):
-    """Validate dispersion entropy inputs and canonicalize the mapping.
-
-    Returns
-    -------
-    time_series : np.ndarray
-        The validated time series as a float array.
-    mapping : {"ncdf", "linear"}
-        The mapping name.
-
-    Raises
-    ------
-    TypeError
-        If classes, order, or delay is not an integer (booleans excluded),
-        mapping is not a string, or normalize is not a bool.
-    ValueError
-        If the series is not 1D, contains non-finite values, or has fewer than
-        (order - 1) * delay + 1 samples; classes, order, or delay is below its
-        minimum of 2, 1, or 1, respectively; or mapping is not 'ncdf' or
-        'linear' (case-insensitive).
-
-    """
-    time_series = _validate_series(time_series)
-
-    _check_integer("classes", classes, 2)
-    _check_integer("order", order, 1)
-    _check_integer("delay", delay, 1)
-
+@_deprecated("pe.dispersion_entropy(x, classes=classes, m=order, delay=delay, mapping=mapping, normalize=normalize)")
+def dispersion_entropy(
+    time_series: ArrayLike,
+    classes: int = 3,
+    order: int = 3,
+    delay: int = 1,
+    mapping: str = "ncdf",
+    normalize: bool = False,
+) -> float:
+    """Return the dispersion entropy in bits, or between 0 and 1 if normalized."""
     if not isinstance(mapping, str):
         raise TypeError(f"mapping must be a string, got {type(mapping).__name__}.")
-
     if not isinstance(normalize, (bool, np.bool_)):
         raise TypeError(f"normalize must be a boolean, got {type(normalize).__name__}.")
-
-    min_length = (order - 1) * delay + 1
-    if len(time_series) < min_length:
-        raise ValueError(
-            f"Time series length ({len(time_series)}) must be at least (order - 1) * delay + 1 ({min_length})."
-        )
-
-    return time_series, mapping
-
-
-def _map_to_classes(time_series, classes, mapping):
-    """Map a time series to integer classes.
-
-    Parameters
-    ----------
-    time_series : np.ndarray
-        Time series to map.
-    classes : int
-        Number of classes.
-    mapping : {"ncdf", "linear"}
-        Mapping used to scale values to [0, 1]. "ncdf" uses the normal CDF;
-        "linear" uses min-max scaling.
-
-    Returns
-    -------
-    class_labels : np.ndarray or None
-        An int64 array with the same shape and labels from 1 through
-        ``classes``. Return None when the standard deviation ("ncdf") or
-        min-max range ("linear") is zero.
-
-    Raises
-    ------
-    ValueError
-        If mapping is not 'ncdf' or 'linear'.
-
-    Notes
-    -----
-    A scaled value y maps to min(floor(classes * y) + 1, classes). Values on
-    class boundaries are assigned to the higher class. For "ncdf", class
-    boundaries are the standard-normal quantiles k / classes for
-    k = 1, ..., classes - 1.
-
-    """
-    match mapping:
-        case "ncdf":
-            sigma = np.std(time_series)
-            if sigma == 0:
-                return None
-            zscores = (time_series - np.mean(time_series)) / sigma
-            normal = NormalDist()
-            boundaries = np.array([normal.inv_cdf(k / classes) for k in range(1, classes)])
-            return np.searchsorted(boundaries, zscores, side="right").astype(np.int64) + 1
-        case "linear":
-            min_val = np.min(time_series)
-            max_val = np.max(time_series)
-            if min_val == max_val:
-                return None
-            y = (time_series - min_val) / (max_val - min_val)
-            return np.minimum(np.floor(classes * y).astype(np.int64) + 1, classes)
-        case _:
-            raise ValueError("mapping must be either 'ncdf' or 'linear'.")
-
-
-def dispersion_entropy(  # noqa: PLR0913
-    time_series,
-    classes=3,
-    order=3,
-    delay=1,
-    mapping="ncdf",
-    normalize=False,
-):
-    """Calculate Dispersion Entropy (DispEn).
-
-    Dispersion entropy evaluates the complexity of a time series by mapping values
-    into a discrete number of classes and analyzing the frequency distribution of
-    the resulting dispersion patterns.
-
-    Parameters
-    ----------
-    time_series : list | np.ndarray
-        One-dimensional series of finite values with at least
-        (order - 1) * delay + 1 samples.
-    classes : int, default=3
-        Number of classes c used to discretize the time series (c >= 2).
-    order : int, default=3
-        Embedding dimension / pattern length (m >= 1).
-    delay : int, default=1
-        Time delay in samples between consecutive pattern points (d >= 1).
-    mapping : {"ncdf", "linear"}, default="ncdf"
-        Case-insensitive mapping function to project the signal into [0, 1]:
-        - "ncdf": Normal CDF using the series mean and standard deviation.
-        - "linear": Linear min-max normalization.
-        Values exactly on a class boundary go to the higher class.
-    normalize : bool, default=False
-        If True, divide the entropy by log2(classes**order) to normalize
-        the metric between 0 and 1.
-
-    Returns
-    -------
-    de : float
-        Dispersion Entropy in bits (or normalized between 0 and 1).
-        Returns 0.0 for a constant signal or a single observed pattern.
-
-    Raises
-    ------
-    TypeError
-        If classes, order, or delay is not an integer (booleans excluded),
-        mapping is not a string, or normalize is not a bool.
-    ValueError
-        If time_series is not 1D, contains non-finite values, or is too short;
-        classes, order, or delay is below its minimum of 2, 1, or 1,
-        respectively; or mapping is not 'ncdf' or 'linear' (case-insensitive).
-
-    References
-    ----------
-    .. [1] Rostaghi, M., & Azami, H. (2016). Dispersion entropy: A new efficient
-           approach to measure the complexity of time series. IEEE Signal
-           Processing Letters, 23(5), 610-614.
-
-    Examples
-    --------
-    >>> import numpy as np
-    >>> x = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
-    >>> round(dispersion_entropy(x, classes=3, order=2, delay=1, normalize=True), 3)
-    0.667
-
-    """
-    time_series, mapping = _validate_dispersion_params(time_series, classes, order, delay, mapping, normalize)
-
-    z = _map_to_classes(time_series, classes, mapping)
-    if z is None:
-        return 0.0
-
-    # classes >= 2, so order >= 20 always exceeds the limit (this skips computing a huge integer power)
-    if order < 20 and int(classes) ** int(order) <= _BINCOUNT_MAX_PATTERNS:
-        # small pattern space: encode each pattern as a base-`classes` integer and count with bincount
-        n_win = len(z) - (order - 1) * delay
-        z = z - 1  # labels 0 .. classes - 1
-        hashval = z[:n_win].copy()
-        for k in range(1, order):
-            s = k * delay
-            hashval *= classes
-            hashval += z[s : s + n_win]
-        counts = np.bincount(hashval)
-        counts = counts[counts > 0]
-    else:
-        # count identical patterns row-wise; no integer hashing, so no overflow for large classes ** order
-        patterns = time_delay_embedding(z, embedding_dimension=order, delay=delay)
-        _, counts = np.unique(patterns, axis=0, return_counts=True)
-    p = counts / counts.sum()
-    de = float(-np.sum(p * np.log2(p)))
-
-    if de <= 0.0:
-        return 0.0
-
-    if normalize:
-        de /= order * math.log2(classes)
-
-    return de
+    return pe.dispersion_entropy(
+        time_series,
+        classes=_integer("classes", classes, 2),
+        m=_integer("order", order, 1),
+        delay=_integer("delay", delay, 1),
+        mapping=cast("Literal['ncdf', 'linear']", mapping),
+        normalize=normalize,
+    )

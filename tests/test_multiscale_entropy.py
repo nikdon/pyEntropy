@@ -4,18 +4,21 @@ import warnings
 
 import numpy as np
 
-from pyentrp import entropy as ent
-from tests._entropy_test_data import RANDOM_TIME_SERIES, TIME_SERIES, TS_SAMPLE_ENTROPY
+import pyentrp as pe
+from tests._entropy_test_data import RANDOM_TIME_SERIES, TS_SAMPLE_ENTROPY
 from tests._template_match_reference import _brute_match_counts
+
+METHODS = (pe.multiscale, pe.composite_multiscale, pe.refined_composite_multiscale)
+SIGNAL = np.cos(np.linspace(start=0, stop=30, num=100))
 
 
 def _brute_rcmse(series, sample_length, scale, tolerance):
-    """Pool counts over all shifted coarse-grained series at each scale for reference RCMSE."""
+    """Pool counts over the coarse-grained series of all offsets at each scale for reference RCMSE."""
     out = []
     for k in range(1, scale + 1):
         n_prefix = n_full = 0
         for j in range(k):
-            coarse = ent.util_granulate_time_series(series[j:], k)
+            coarse = pe.coarse_grain(series[j:], scale=k)
             a, b = _brute_match_counts(coarse, sample_length, tolerance)
             n_prefix += a
             n_full += b
@@ -23,126 +26,185 @@ def _brute_rcmse(series, sample_length, scale, tolerance):
     return np.array(out)
 
 
-class TestEntropy(unittest.TestCase):
-    def test_multiscale_entropy(self):
-        """Calculate multiscale entropy across the requested scales."""
-        multi_scale_entropy = ent.multiscale_entropy(RANDOM_TIME_SERIES, 4, maxscale=4)
-        np.testing.assert_allclose(
-            multi_scale_entropy,
-            np.array([3.178054, 3.178054, 2.890372, 3.401197]),
-            rtol=1e-6,
+class TestReferenceValues(unittest.TestCase):
+    def test_multiscale(self):
+        """Calculate multiscale sample entropy across the requested scales."""
+        tolerance = 0.1 * np.std(RANDOM_TIME_SERIES)
+        res = pe.multiscale(
+            RANDOM_TIME_SERIES,
+            measure=pe.Measure(pe.TemplateMatching(m=3, tolerance=tolerance), pe.entropy_rate),
+            scales=range(1, 5),
         )
+        np.testing.assert_allclose(res, np.array([3.178054, 3.178054, 2.890372, 3.401197]), rtol=1e-6)
 
-    def test_composite_multiscale_entropy(self):
-        """Calculate composite multiscale entropy across scales."""
-        signal = np.cos(np.linspace(start=0, stop=30, num=100))
-        res = ent.composite_multiscale_entropy(signal, sample_length=3, scale=3)
+    def test_composite_multiscale(self):
+        """Calculate composite multiscale sample entropy across scales."""
+        res = pe.composite_multiscale(
+            SIGNAL,
+            measure=pe.Measure(pe.TemplateMatching(m=2, tolerance=0.1 * np.std(SIGNAL)), pe.entropy_rate),
+            scales=range(1, 4),
+        )
         np.testing.assert_allclose(res, np.array([0.33085424, 0.19283124, 0.94056984]))
+
+    def test_refined_composite_multiscale(self):
+        """Return expected refined composite values for a sinusoidal signal."""
+        res = pe.refined_composite_multiscale(
+            SIGNAL,
+            measure=pe.Measure(pe.TemplateMatching(m=2, tolerance=0.1 * np.std(SIGNAL)), pe.entropy_rate),
+            scales=range(1, 4),
+        )
+        np.testing.assert_allclose(res, np.array([0.33085424, 0.19237189, 0.90078655]))
 
 
 class TestRCMSE(unittest.TestCase):
-    def test_rcmse_scale_1_equivalence(self):
-        """Match sample entropy when RCMSE uses a single scale."""
-        signal = np.cos(np.linspace(start=0, stop=30, num=100))
-        se = ent.sample_entropy(signal, sample_length=3)[-1]
-        res = ent.rcmse(signal, sample_length=3, scale=1)
-        self.assertEqual(res.shape, (1,))
-        np.testing.assert_allclose(res[0], se)
-
-        se_ts = ent.sample_entropy(TS_SAMPLE_ENTROPY, sample_length=4)[-1]
-        res_ts = ent.rcmse(TS_SAMPLE_ENTROPY, sample_length=4, scale=1)
-        np.testing.assert_allclose(res_ts[0], se_ts)
-
-    def test_rcmse_sinusoidal(self):
-        """Return expected RCMSE values for a sinusoidal signal."""
-        signal = np.cos(np.linspace(start=0, stop=30, num=100))
-        res = ent.rcmse(signal, sample_length=3, scale=3)
-        np.testing.assert_allclose(res, np.array([0.33085424, 0.19237189, 0.90078655]))
-
-    def test_rcmse_random(self):
-        """Return finite positive RCMSE values for random input."""
-        res = ent.rcmse(RANDOM_TIME_SERIES, sample_length=3, scale=4)
+    def test_random_input_is_finite_and_positive(self):
+        """Return finite positive values for random input."""
+        res = pe.refined_composite_multiscale(
+            RANDOM_TIME_SERIES, measure=pe.Measure(pe.TemplateMatching(m=2), pe.entropy_rate), scales=range(1, 5)
+        )
         self.assertEqual(res.shape, (4,))
         self.assertTrue(np.all(np.isfinite(res)))
         self.assertTrue(np.all(res > 0))
 
-    def test_rcmse_matches_brute_force(self):
+    def test_matches_brute_force(self):
         """Agree with an independent brute-force RCMSE at several scales."""
-        local_rng = np.random.default_rng(3)
-        series = local_rng.standard_normal(150)
-        tol = 0.4 * np.std(series)  # wide enough that every pooled count is positive
+        series = np.random.default_rng(3).standard_normal(150)
+        tolerance = 0.4 * np.std(series)  # wide enough that every pooled count is positive
         for sample_length in (1, 2, 3):
-            expected = _brute_rcmse(series, sample_length, 3, tol)
-            np.testing.assert_allclose(ent.rcmse(series, sample_length, 3, tol), expected, rtol=1e-10)
+            expected = _brute_rcmse(series, sample_length, 3, tolerance)
+            res = pe.refined_composite_multiscale(
+                series,
+                measure=pe.Measure(pe.TemplateMatching(m=sample_length - 1, tolerance=tolerance), pe.entropy_rate),
+                scales=range(1, 4),
+            )
+            np.testing.assert_allclose(res, expected, rtol=1e-10)
 
-    def test_rcmse_default_tolerance_uses_original_series(self):
-        """Keep the default tolerance fixed at 0.1 * std of the original series."""
-        local_rng = np.random.default_rng(11)
-        series = local_rng.standard_normal(200)
-        np.testing.assert_allclose(
-            ent.rcmse(series, 2, 3),
-            ent.rcmse(series, 2, 3, tolerance=0.1 * np.std(series)),
-        )
-
-    def test_rcmse_short_series_resilience(self):
-        """Pool matches across shifts for a short time series."""
-        rng_local = np.random.default_rng(42)
-        ts = rng_local.random(40)
-        tol = 0.2 * np.std(ts)
+    def test_short_series_resilience(self):
+        """Pool matches across offsets for a short time series."""
+        ts = np.random.default_rng(42).random(40)
+        tolerance = 0.2 * np.std(ts)
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")
-            cmse_res = ent.composite_multiscale_entropy(ts, sample_length=3, scale=4, tolerance=tol)
-            rcmse_res = ent.rcmse(ts, sample_length=3, scale=4, tolerance=tol)
+            cmse_res = pe.composite_multiscale(
+                ts,
+                measure=pe.Measure(pe.TemplateMatching(m=2, tolerance=tolerance), pe.entropy_rate),
+                scales=range(1, 5),
+            )
+            rcmse_res = pe.refined_composite_multiscale(
+                ts,
+                measure=pe.Measure(pe.TemplateMatching(m=2, tolerance=tolerance), pe.entropy_rate),
+                scales=range(1, 5),
+            )
 
-        # Standard CMSE produces NaN or Inf on this short series at scale 3 and 4
-        self.assertTrue(not np.isfinite(cmse_res[2]) or np.isnan(cmse_res[2]))
+        # Standard CMSE gives NaN or Inf on this short series at scale 3 and 4
+        self.assertFalse(np.isfinite(cmse_res[2]))
         self.assertTrue(np.isnan(cmse_res[3]))
-        # RCMSE pools template matches across shifts and yields finite values
-        self.assertTrue(np.isfinite(rcmse_res[2]))
-        self.assertTrue(np.isfinite(rcmse_res[3]))
+        # RCMSE pools template matches across offsets and yields finite values
+        self.assertTrue(np.all(np.isfinite(rcmse_res[2:])))
         np.testing.assert_allclose(rcmse_res[2:], np.array([1.60943791, 1.38629436]))
 
-    def test_rcmse_zero_matches_warning(self):
-        """Warn and return NaN when RCMSE finds no matches."""
-        with self.assertWarns(RuntimeWarning):
-            res = ent.rcmse([1.0, 10.0, 100.0, 1000.0, 10000.0], sample_length=2, scale=1, tolerance=0.01)
-        self.assertEqual(res.shape, (1,))
-        self.assertTrue(np.isnan(res[0]))
 
-    def test_rcmse_scale_larger_than_series_gives_nan(self):
-        """Return NaN with a warning once the coarse-grained series is too short."""
-        with self.assertWarns(RuntimeWarning):
-            res = ent.rcmse(RANDOM_TIME_SERIES[:20], sample_length=3, scale=15)
-        self.assertEqual(res.shape, (15,))
-        self.assertTrue(np.isnan(res[-1]))
+class TestUndefinedValues(unittest.TestCase):
+    def test_zero_matches_warn_and_give_nan(self):
+        """Warn once and return NaN for a scale without any matching template."""
+        for method in METHODS:
+            with self.subTest(method=method.__name__):
+                with self.assertWarns(RuntimeWarning):
+                    res = method(
+                        [1.0, 10.0, 100.0, 1000.0, 10000.0],
+                        measure=pe.Measure(pe.TemplateMatching(m=1, tolerance=0.01), pe.entropy_rate),
+                        scales=[1],
+                    )
+                self.assertEqual(res.shape, (1,))
+                self.assertTrue(np.isnan(res[0]))
 
-    def test_rcmse_input_types(self):
-        """Accept lists, integer arrays and NumPy integer parameters."""
-        expected = ent.rcmse(np.array(TS_SAMPLE_ENTROPY, dtype=float), 2, 2)
-        np.testing.assert_allclose(ent.rcmse(TS_SAMPLE_ENTROPY, 2, 2), expected)
-        np.testing.assert_allclose(ent.rcmse(np.array(TS_SAMPLE_ENTROPY), 2, 2), expected)
-        np.testing.assert_allclose(ent.rcmse(TS_SAMPLE_ENTROPY, np.int64(2), np.int32(2)), expected)
 
-    def test_rcmse_alias(self):
-        """Expose the descriptive alias for rcmse."""
-        self.assertIs(ent.refined_composite_multiscale_entropy, ent.rcmse)
+class TestInputs(unittest.TestCase):
+    def test_input_types(self):
+        """Accept lists and integer arrays."""
+        for method in METHODS:
+            with self.subTest(method=method.__name__):
+                expected = method(
+                    np.array(TS_SAMPLE_ENTROPY, dtype=float),
+                    measure=pe.Measure(pe.TemplateMatching(m=1), pe.entropy_rate),
+                    scales=range(1, 3),
+                )
+                np.testing.assert_allclose(
+                    method(
+                        TS_SAMPLE_ENTROPY,
+                        measure=pe.Measure(pe.TemplateMatching(m=1), pe.entropy_rate),
+                        scales=range(1, 3),
+                    ),
+                    expected,
+                )
+                np.testing.assert_allclose(
+                    method(
+                        np.array(TS_SAMPLE_ENTROPY),
+                        measure=pe.Measure(pe.TemplateMatching(m=1), pe.entropy_rate),
+                        scales=range(1, 3),
+                    ),
+                    expected,
+                )
 
-    def test_rcmse_invalid_values(self):
-        """Reject out-of-range parameters, bad shapes and non-finite data with ValueError."""
-        self.assertRaises(ValueError, ent.rcmse, TIME_SERIES, sample_length=2, scale=0)
-        self.assertRaises(ValueError, ent.rcmse, TIME_SERIES, sample_length=2, scale=-1)
-        self.assertRaises(ValueError, ent.rcmse, TIME_SERIES, sample_length=0, scale=2)
-        self.assertRaises(ValueError, ent.rcmse, [1, 2], sample_length=3, scale=1)
-        self.assertRaises(ValueError, ent.rcmse, np.zeros((3, 3)), sample_length=2, scale=1)
-        self.assertRaises(ValueError, ent.rcmse, [1.0, np.nan, 2.0, 3.0], sample_length=2, scale=1)
-        self.assertRaises(ValueError, ent.rcmse, [1.0, np.inf, 2.0, 3.0], sample_length=2, scale=1)
-        for bad_tolerance in (0, -0.1, float("nan")):
-            with self.subTest(tolerance=bad_tolerance):
-                self.assertRaises(ValueError, ent.rcmse, TIME_SERIES, sample_length=2, scale=1, tolerance=bad_tolerance)
+    def test_default_tolerance_uses_original_series(self):
+        """Keep the default tolerance fixed at 0.2 * std of the original series."""
+        series = np.random.default_rng(11).standard_normal(200)
+        for method in METHODS:
+            with self.subTest(method=method.__name__):
+                np.testing.assert_array_equal(
+                    method(series, measure=pe.Measure(pe.TemplateMatching(m=1), pe.entropy_rate), scales=range(1, 4)),
+                    method(
+                        series,
+                        measure=pe.Measure(pe.TemplateMatching(m=1, tolerance=0.2 * np.std(series)), pe.entropy_rate),
+                        scales=range(1, 4),
+                    ),
+                )
 
-    def test_rcmse_invalid_types(self):
-        """Reject non-integer scale and sample_length with TypeError."""
-        self.assertRaises(TypeError, ent.rcmse, TIME_SERIES, sample_length=2, scale=True)
-        self.assertRaises(TypeError, ent.rcmse, TIME_SERIES, sample_length=2, scale=2.0)
-        self.assertRaises(TypeError, ent.rcmse, TIME_SERIES, sample_length=2.5, scale=1)
-        self.assertRaises(TypeError, ent.rcmse, TIME_SERIES, sample_length=False, scale=1)
+    def test_explicit_twenty_scale_grid(self):
+        """Request all twenty scales explicitly and recover the first five."""
+        x = RANDOM_TIME_SERIES[:600]
+        self.assertRaises(TypeError, pe.multiscale, x, measure=pe.Measure(pe.TemplateMatching(m=1), pe.entropy_rate))
+        default = pe.multiscale(x, measure=pe.Measure(pe.TemplateMatching(m=1), pe.entropy_rate), scales=range(1, 21))
+        self.assertEqual(default.shape, (20,))
+        np.testing.assert_array_equal(
+            default[:5],
+            pe.multiscale(x, measure=pe.Measure(pe.TemplateMatching(m=1), pe.entropy_rate), scales=range(1, 6)),
+        )
+
+
+class TestValidation(unittest.TestCase):
+    def test_invalid_series(self):
+        """Reject bad shapes and non-finite data with ValueError."""
+        measure = pe.Measure(pe.TemplateMatching(m=1), pe.entropy_rate)
+        for method in METHODS:
+            for series in (np.zeros((3, 3)), [*TS_SAMPLE_ENTROPY, np.nan], [*TS_SAMPLE_ENTROPY, np.inf]):
+                with self.subTest(method=method.__name__, series=np.shape(series)):
+                    self.assertRaises(ValueError, method, series, measure=measure, scales=range(1, 3))
+
+    def test_invalid_settings(self):
+        """Reject an out-of-range or non-integer m and a tolerance that is not positive, before any series."""
+        self.assertRaises(ValueError, pe.TemplateMatching, m=-1)
+        self.assertRaises(TypeError, pe.TemplateMatching, m=1.5)
+        for tolerance in (0, -1.0, float("nan")):
+            with self.subTest(tolerance=tolerance):
+                self.assertRaises(ValueError, pe.TemplateMatching, m=1, tolerance=tolerance)
+
+
+class TestConstantSeries(unittest.TestCase):
+    """A constant series has std 0; the default tolerance must not turn that into NaN, inf or an error."""
+
+    def _assert_positive_zeros(self, values):
+        np.testing.assert_array_equal(values, 0.0)
+        self.assertTrue(np.all(np.copysign(1.0, values) == 1.0), values)
+
+    def test_every_method_returns_zero_at_every_scale(self):
+        """Return +0.0 at every scale, without warnings."""
+        for series in (np.full(60, 3.0), np.full(60, 0.1)):
+            for method in METHODS:
+                with self.subTest(method=method.__name__, value=series[0]), warnings.catch_warnings():
+                    warnings.simplefilter("error")
+                    self._assert_positive_zeros(
+                        method(
+                            series, measure=pe.Measure(pe.TemplateMatching(m=2), pe.entropy_rate), scales=range(1, 4)
+                        )
+                    )

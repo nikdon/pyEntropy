@@ -1,0 +1,76 @@
+"""Operations on the samples of a signal: delay embedding and scaling.
+
+`time_delay_embedding` returns the embedding vectors (windows) of a series, `window_length` the samples that one of them
+spans, and `rescale_signal` scales by a power of two so that squares and sums cannot overflow.
+"""
+
+from __future__ import annotations
+
+import math
+from typing import Any, SupportsIndex
+
+import numpy as np
+from numpy.lib.stride_tricks import sliding_window_view
+from numpy.typing import ArrayLike, NDArray  # noqa: TC002
+
+from pyentrp._common.validation import FloatArray, check_integer
+
+
+def rescale_signal(x: FloatArray, *, headroom: int | None = None) -> FloatArray:
+    """Scale by a power of two for amplitude-invariant calculations.
+
+    By default the peak magnitude ends up in [0.5, 1), so that squares and sums of it cannot overflow. With
+    `headroom`, a peak of 1 or more is lowered only if it is less than that many bits below the largest float,
+    so that small samples next to a large one keep their digits.
+
+    """
+    peak = float(np.max(np.abs(x), initial=0.0))
+    exponent = math.frexp(peak)[1]
+    limit = 0 if headroom is None else np.finfo(float).maxexp - headroom
+    target = min(max(exponent, 0), limit)
+    return x if target == exponent else np.ldexp(x, target - exponent)
+
+
+def window_length(m: int, delay: int) -> int:
+    """Return the number of samples that a window of `m` samples taken `delay` apart spans."""
+    return (m - 1) * delay + 1
+
+
+def time_delay_embedding(time_series: ArrayLike, *, m: SupportsIndex, delay: SupportsIndex) -> NDArray[Any]:
+    """Return the time-delay embedding: every embedding vector (window) of `m` samples taken `delay` apart, one per row.
+
+    Parameters
+    ----------
+    time_series : np.ndarray | list
+        1D series of n samples.
+    m : int
+        Embedding dimension: the number of samples in each window (>= 1).
+    delay : int
+        Number of steps between the samples of a window (>= 1).
+
+    Returns
+    -------
+    embedded : ndarray
+        One window per row, with shape (n - (m - 1) * delay, m).
+        For an array the result is a read-only view of its data (no copy is made), so copy it
+        before modifying it in place.
+
+    Raises
+    ------
+    TypeError
+        If m or delay is not an integer.
+    ValueError
+        If m or delay is below 1, or the series is too short.
+
+    Examples
+    --------
+    >>> time_delay_embedding([1, 2, 3, 4, 5], m=3, delay=1)
+    array([[1, 2, 3],
+           [2, 3, 4],
+           [3, 4, 5]])
+
+    """
+    m = check_integer("m", m, 1)
+    delay = check_integer("delay", delay, 1)
+    view = sliding_window_view(time_series, window_shape=window_length(m, delay))
+    return view[:, ::delay] if delay > 1 else view

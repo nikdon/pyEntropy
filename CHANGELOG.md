@@ -1,5 +1,45 @@
 # Change Log
 
+## 3.0.0 (unreleased)
+
+### Breaking changes
+
+- Remove support for Python 3.10. pyentrp requires Python 3.11 or later.
+- The new API is in the `pyentrp` package: `import pyentrp as pe`. Its functions take all parameters except the series
+  by keyword, and some names, defaults and results differ from 2.x. `from pyentrp import entropy` keeps the 2.x API.
+
+### Deprecated
+
+- The module `pyentrp.entropy`. It keeps the names, signatures, defaults and results of 2.3.0, and every function
+  issues a `DeprecationWarning` that names its replacement. The
+  [migration guide](docs/how-to/migrate-from-2.md) lists the few differences, mostly for degenerate input.
+
+### Features
+
+- New measures: approximate, range, cosine similarity, distribution, amplitude-aware permutation, bubble, reverse
+  dispersion, slope, corrected conditional, spectral, SVD and wavelet entropy, statistical complexity and Lempel-Ziv
+  complexity.
+- Compose measures from a statistic of the series and a functional of it: `pe.Measure(statistic, functional)`, or a
+  dict of named functionals for several results from one statistic. `pe.compute_statistic` returns only the statistic.
+- Use your own function of a series as a statistic. A class with a `fit` method calibrates on the original series, and
+  `pool=` of `refined_composite_multiscale` says how to combine statistics.
+- Weight ordinal patterns by variance, by amplitude or with your own function.
+- Evaluate distributions with Shannon, Rényi and Tsallis entropy, statistical complexity and disequilibrium.
+- Correct estimates from few observations with `additive_smoothing`, `james_stein`, `miller_madow` and `chao_shen`.
+- Apply any measure or function at several scales with `multiscale`, `composite_multiscale`,
+  `refined_composite_multiscale` and `hierarchical`, on any list of scales and on batches of series.
+- Inspect the statistic, status and number of samples behind each value with `diagnostics=True`.
+- Coarse-grain by the mean or the variance.
+- Ship type annotations.
+
+### Differences from 2.x in the new API
+
+- The default tolerance of sample entropy is 0.2 standard deviations, not 0.1.
+- `sample_entropy` returns one number, SampEn(m, r). `m` is one less than the `sample_length` of 2.x.
+- Refined composite sample entropy returns inf, not NaN, if templates of m samples match but no templates of m + 1
+  samples do.
+- A series with NaN or infinity, or one that is too short, raises an error.
+
 ## 2.3.0 (2026-09-20)
 
 ### Features

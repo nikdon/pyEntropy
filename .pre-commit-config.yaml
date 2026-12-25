@@ -11,7 +11,7 @@ repos:
       - id: check-merge-conflict
       - id: name-tests-test
         args: ["--pytest-test-first"]
-        exclude: ^tests/_(entropy_test_data|template_match_reference)[.]py$
+        exclude: ^tests/(typing/|_(entropy_test_data|template_match_reference)[.]py$)
 
   - repo: https://github.com/commitizen-tools/commitizen
     rev: v4.18.1
@@ -34,3 +34,10 @@ repos:
         language: system
         entry: poetry run ruff check . --fix
         pass_filenames: false
+
+      - id: pyrefly
+        name: pyrefly type check
+        language: system
+        entry: poetry run pyrefly check
+        pass_filenames: false
+        types: [python]
