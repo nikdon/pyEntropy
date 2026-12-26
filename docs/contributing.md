@@ -102,7 +102,9 @@ scale. The [worked example](#worked-example) shows the steps.
   compared and pickled.
 - **Code:** `fit` calibrates on the original series and returns `FittedStatistic(compute, min_length, pool)`. `compute`
   takes a `DerivedSeries`, converts the samples to floats if it needs them, and returns an immutable value with
-  read-only arrays. Give a `pool` only if the values have a meaningful combination. A `Distribution` needs
+  read-only arrays. Set `location_invariant=True` if adding a constant to the series leaves the value unchanged, and
+  convert integers with `as_float_without_integer_offset`. Give a `pool` only if the values have a meaningful
+  combination. A `Distribution` needs
   `outcome_space`, which names the definition of its outcomes, including fitted settings.
 - **Exports:** `pyentrp/measures/__init__.py` and `pyentrp/__init__.py`.
 - **Required:** `GROUPS`, under "statistics of a distribution" or "statistics of matches".

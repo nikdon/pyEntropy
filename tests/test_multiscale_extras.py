@@ -187,6 +187,8 @@ class TestHierarchical(unittest.TestCase):
         measure = pe.Measure(pe.TemplateMatching(m=2), pe.entropy_rate)
         self.assertRaises(ValueError, pe.hierarchical, X, measure=measure, depth=0)
         self.assertRaises(TypeError, pe.hierarchical, X, measure=measure, depth=2.0)
+        self.assertRaises(ValueError, pe.hierarchical, X, measure=measure, depth=21)
+        self.assertRaises(ValueError, pe.hierarchical, X, measure=measure, depth=70)
 
 
 if __name__ == "__main__":

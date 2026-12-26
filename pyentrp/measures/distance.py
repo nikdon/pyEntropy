@@ -92,7 +92,8 @@ class DistanceHistogram:
 
     def fit(self, original: Series) -> FittedStatistic[Distribution]:
         """Return the fitted statistic of distance histograms. There is nothing to calibrate."""
-        return FittedStatistic(self._compute, min_length=window_length(self.m, self.delay) + 1)  # two templates
+        min_length = window_length(self.m, self.delay) + 1  # two templates
+        return FittedStatistic(self._compute, min_length=min_length, location_invariant=True)
 
     def _compute(self, derived: DerivedSeries) -> Distribution:
         x = rescale_signal(as_float_without_integer_offset(derived.series))

@@ -8,7 +8,9 @@ from __future__ import annotations
 
 import math
 import operator
+from collections.abc import Callable  # noqa: TC003 - runtime annotation
 from dataclasses import dataclass
+from functools import partial
 
 import numpy as np
 
@@ -103,6 +105,18 @@ class PatternSequence:
             outcome_space=outcome_space,
         )
         return result
+
+    def __reduce__(self) -> tuple[Callable[..., PatternSequence], tuple[object, ...]]:
+        """Pickle the codes, weights and settings, and rebuild the sequence from them."""
+        # rebuild, because unpickled arrays would be writable
+        rebuild = partial(
+            type(self)._from_encoded,
+            m=self.m,
+            delay=self.delay,
+            total_outcomes=self.total_outcomes,
+            outcome_space=self.outcome_space,
+        )
+        return rebuild, (self.codes, self.weights)
 
     def distribution(self) -> Distribution:
         """Count pattern occurrences or aggregate their weights by outcome."""

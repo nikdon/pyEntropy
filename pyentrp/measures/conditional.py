@@ -8,7 +8,7 @@ from typing import SupportsIndex
 import numpy as np
 from numpy.typing import ArrayLike  # noqa: TC002 - runtime annotation
 
-from pyentrp._common.signal import rescale_signal
+from pyentrp._common.signal import as_float_without_integer_offset, rescale_signal
 from pyentrp._common.validation import Counts, FloatArray, IntArray, check_integer, check_length, validate_series
 
 
@@ -132,7 +132,7 @@ def corrected_conditional_entropy(
     0.105
 
     """
-    x = validate_series(time_series)
+    x = validate_series(time_series, keep_integer=True)
     levels = check_integer("levels", levels, 2)
     if max_length is not None:
         max_length = check_integer("max_length", max_length, 1)
@@ -140,7 +140,8 @@ def corrected_conditional_entropy(
 
     # Compact the observed levels before encoding pairs. Memory then depends on
     # the sample count even when the requested quantization is very fine.
-    _, symbols, counts = np.unique(quantize(x, levels), return_inverse=True, return_counts=True)
+    quantized = quantize(as_float_without_integer_offset(x), levels)
+    _, symbols, counts = np.unique(quantized, return_inverse=True, return_counts=True)
     symbols = symbols.ravel()
     alphabet = len(counts)
     if alphabet == 1:

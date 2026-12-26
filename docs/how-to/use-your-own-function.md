@@ -172,7 +172,8 @@ print(pe.multiscale(x, measure=measure, scales=range(1, 4)).round(3))
 A function of a series sees only the derived series. For a setting that comes from the original series, write a class
 with a `fit` method. `fit` takes the original series and returns a {class}`~pyentrp.FittedStatistic`. Its `compute`
 function takes each {class}`~pyentrp.DerivedSeries` and returns the value of the statistic, and `pool` is the usual way
-to pool these values. The class needs no base class. The example counts the samples at or above the mean of the original
+to pool these values. Set `location_invariant=True` if adding a constant to the series leaves the value unchanged: the
+multiscale functions can then coarse-grain large integers without rounding them away. The class needs no base class. The example counts the samples at or above the mean of the original
 series:
 
 ```{testcode}

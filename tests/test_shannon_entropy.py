@@ -46,3 +46,20 @@ class TestShannonEdgeCases(unittest.TestCase):
             with self.subTest(type=type(data).__name__):
                 with self.assertRaisesRegex(TypeError, "must be a sequence of values"):
                     pe.shannon_entropy(data)
+
+
+class TestShannonValuesOfAnyType(unittest.TestCase):
+    def test_values_are_not_converted_to_a_common_type(self):
+        cases = {
+            "no order": [None, 1, None],
+            "number and text": [1, "1", 1],
+            "text and bytes": ["a", b"a", "a"],
+        }
+        for name, values in cases.items():
+            with self.subTest(name):
+                self.assertAlmostEqual(pe.shannon_entropy(values), pe.shannon_entropy("aab"), places=12)
+        self.assertAlmostEqual(pe.shannon_entropy([2**63 + 1, 2**63 + 2, 0]), np.log2(3), places=12)
+
+    def test_equal_numbers_and_every_nan_are_one_symbol(self):
+        self.assertEqual(pe.shannon_entropy([1, 1.0, True]), 0.0)
+        self.assertEqual(pe.shannon_entropy([float("nan"), np.nan, np.float32("nan")]), 0.0)

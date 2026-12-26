@@ -8,7 +8,7 @@ from typing import Literal, SupportsFloat, SupportsIndex, get_args
 import numpy as np
 from numpy.typing import ArrayLike  # noqa: TC002 - runtime annotation
 
-from pyentrp._common.signal import rescale_signal
+from pyentrp._common.signal import as_float_without_integer_offset, rescale_signal
 from pyentrp._common.validation import (
     BoolArray,
     FloatArray,
@@ -155,14 +155,14 @@ def range_entropy(
     1.475
 
     """
-    x = validate_series(time_series)
+    x = validate_series(time_series, keep_integer=True)
     m = check_integer("m", m, 1)
     tolerance = check_fraction("tolerance", tolerance, closed=True)
     check_choice("method", method, get_args(RangeMethod))
     check_length(x, m + 2)
 
     # The denominator adds two differences, each at most twice the input peak.
-    x = rescale_signal(x, headroom=2)
+    x = rescale_signal(as_float_without_integer_offset(x), headroom=2)
     if method == "sample":
         b, a = range_pair_counts(x, m, tolerance)
         return log_match_ratio(b, a)

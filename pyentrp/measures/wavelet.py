@@ -9,7 +9,7 @@ from typing import Literal, SupportsIndex
 import numpy as np
 from numpy.typing import ArrayLike  # noqa: TC002 - runtime annotation
 
-from pyentrp._common.signal import rescale_signal
+from pyentrp._common.signal import as_float_without_integer_offset, rescale_signal
 from pyentrp._common.validation import FloatArray, InsufficientDataError, Series, check_choice, check_integer, settle
 from pyentrp.distributions.distribution import Distribution
 from pyentrp.distributions.information import shannon
@@ -190,10 +190,10 @@ class WaveletEnergy:
     def fit(self, original: Series) -> FittedStatistic[Distribution]:
         """Return the fitted statistic of wavelet energies. There is nothing to calibrate."""
         # The shortest usable length depends on both settings, and `_compute` names the levels that a series allows.
-        return FittedStatistic(self._compute)
+        return FittedStatistic(self._compute, location_invariant=True)
 
     def _compute(self, derived: DerivedSeries) -> Distribution:
-        x = derived.series.astype(float, copy=False)
+        x = as_float_without_integer_offset(derived.series)
         low = np.array(DAUBECHIES[self.wavelet])
         taps = len(low)
         # the decomposition high-pass filter is the alternating flip of the low-pass one

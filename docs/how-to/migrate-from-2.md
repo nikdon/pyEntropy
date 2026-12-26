@@ -24,7 +24,7 @@ Some results differ, mostly for degenerate input for which 2.x gave no meaningfu
 - `permutation_entropy`, `multiscale_permutation_entropy` and `weighted_permutation_entropy` raise `ValueError` for an
   order or delay below 1, a series without a complete window (2.x returned -0.0 or 0.0) and an order above 20. Order 1
   with `normalize=True` gives 0.0 (2.x raised `ZeroDivisionError`).
-- `weighted_permutation_entropy` compares integers exactly. Its weights, the default tolerance of `fuzzy_entropy` and the
+- `weighted_permutation_entropy` compares and subtracts large integers exactly. Its weights, the default tolerance of `fuzzy_entropy` and the
   mapping of `dispersion_entropy` no longer overflow or underflow for extreme amplitudes (2.x returned 0.0 or NaN).
 - `shannon_entropy` raises `ValueError` for an empty series (2.x returned -0.0) and `TypeError` for a set or another
   object that is not a sequence. It counts all values of a multidimensional array and the characters of bytes.

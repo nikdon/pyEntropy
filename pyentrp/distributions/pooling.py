@@ -33,7 +33,9 @@ def _check_poolable(parts: Sequence[Distribution]) -> None:
             "Only distributions with an outcome_space can be pooled: outcome_space= names the definition of the "
             "outcomes, including fitted settings such as thresholds."
         )
-    if len(set(map(_shared_definition, parts))) > 1:
+    # compared, not hashed: an outcome_space may name a function of the caller that has no hash
+    definition = _shared_definition(parts[0])
+    if any(_shared_definition(part) != definition for part in parts[1:]):
         raise ValueError("Cannot pool distributions with incompatible total_outcomes, outcomes or outcome_space.")
 
 

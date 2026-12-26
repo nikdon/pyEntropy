@@ -153,7 +153,7 @@ class Distribution:
         if values.ndim != 1 or np.any(values < 0) or not np.isfinite(values).all():
             raise ValueError(f"{kind} must be a 1D array of finite nonnegative values.")
         if outcome_space is not None:
-            hash(outcome_space)  # pooling compares the definitions of the outcomes as set members
+            hash(outcome_space)  # a definition given by the caller must not change later, as a list could
         labels = None if outcomes is None else _outcome_array(outcomes)
         size = None if total_outcomes is None else check_integer("total_outcomes", total_outcomes, len(values))
         if labels is None:

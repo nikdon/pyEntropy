@@ -11,7 +11,7 @@ import numpy as np
 from numpy.typing import ArrayLike  # noqa: TC002 - runtime annotation
 
 from pyentrp._common.batch import read_only_view
-from pyentrp._common.signal import rescale_signal, window_length
+from pyentrp._common.signal import as_float_without_integer_offset, rescale_signal, window_length
 from pyentrp._common.validation import (
     FloatArray,
     IntArray,
@@ -131,12 +131,14 @@ def amplitude_weights(x: Series, order: int, delay: int, amplitude: float) -> Fl
     """Return weights that mix the mean absolute value and the mean absolute step of every window."""
     # At most order absolute values or order - 1 differences are added.
     xf = rescale_signal(x.astype(np.float64, copy=False), headroom=(2 * order).bit_length())
+    # The level needs the offset of large integers, and their steps are lost with it. Integers are never rescaled.
+    xs = as_float_without_integer_offset(x) if x.dtype.kind in "iu" else xf
     n_win = len(xf) - (order - 1) * delay
     level = np.abs(xf[:n_win])
     step = np.zeros(n_win)
     for k in range(1, order):
         level += np.abs(xf[k * delay : k * delay + n_win])
-        step += np.abs(xf[k * delay : k * delay + n_win] - xf[(k - 1) * delay : (k - 1) * delay + n_win])
+        step += np.abs(xs[k * delay : k * delay + n_win] - xs[(k - 1) * delay : (k - 1) * delay + n_win])
     if amplitude == 0.0:
         weights = step
     else:
@@ -156,7 +158,7 @@ class VarianceWeights:
 
     def __call__(self, x: Series, order: int, delay: int) -> FloatArray:
         """Return the weight of each window of `order` samples taken `delay` apart."""
-        return variance_weights(x.astype(np.float64, copy=False), order, delay)
+        return variance_weights(as_float_without_integer_offset(x), order, delay)
 
 
 @dataclass(frozen=True, slots=True, init=False)
@@ -217,7 +219,15 @@ class OrdinalPatterns:
 
     def fit(self, original: Series) -> FittedStatistic[Distribution]:
         """Return the fitted statistic of ordinal pattern distributions. There is nothing to calibrate."""
-        return FittedStatistic(self._compute, window_length(self.order, self.delay), mean_distribution)
+        # the level matters to amplitude weights, and may matter to the weights of the caller
+        match self.weights:
+            case None | VarianceWeights() | AmplitudeWeights(amplitude=0.0):
+                invariant = True
+            case _:
+                invariant = False
+        return FittedStatistic(
+            self._compute, window_length(self.order, self.delay), mean_distribution, location_invariant=invariant
+        )
 
     def encode(self, time_series: ArrayLike) -> PatternSequence:
         """Return the pattern of every window, in time order."""

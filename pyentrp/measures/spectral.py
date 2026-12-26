@@ -88,7 +88,7 @@ class PowerSpectrum:
     def fit(self, original: Series) -> FittedStatistic[Distribution]:
         """Return the fitted statistic of power spectra. There is nothing to calibrate."""
         # two samples are the shortest series with a frequency other than 0
-        return FittedStatistic(self._compute, min_length=2, check_kind=self._check_kind)
+        return FittedStatistic(self._compute, min_length=2, check_kind=self._check_kind, location_invariant=True)
 
     def _check_kind(self, kind: Kind) -> None:
         if self.band is not None and kind == "difference":

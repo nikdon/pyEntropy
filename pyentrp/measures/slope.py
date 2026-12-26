@@ -8,6 +8,7 @@ from typing import Literal, SupportsFloat, SupportsIndex, get_args
 import numpy as np
 from numpy.typing import ArrayLike  # noqa: TC002 - runtime annotation
 
+from pyentrp._common.signal import as_float_without_integer_offset
 from pyentrp._common.validation import (
     FloatArray,
     IntArray,
@@ -67,11 +68,12 @@ class SlopePatterns:
 
     def fit(self, original: Series) -> FittedStatistic[Distribution]:
         """Return the fitted statistic of slope pattern distributions. There is nothing to calibrate."""
-        return FittedStatistic(self._compute, min_length=self.m, pool=mean_distribution)
+        return FittedStatistic(self._compute, min_length=self.m, pool=mean_distribution, location_invariant=True)
 
     def _compute(self, derived: DerivedSeries) -> Distribution:
         # in bytes: a pattern space too large for integer IDs has one row per pattern
-        symbols = slope_symbols(derived.series.astype(float, copy=False), self.gamma, self.delta).astype(np.int8)
+        x = as_float_without_integer_offset(derived.series)
+        symbols = slope_symbols(x, self.gamma, self.delta).astype(np.int8)
         codes = window_codes(symbols, 5, self.m - 1, delay=1)
         return pattern_distribution(codes, None, 5 ** (self.m - 1), ("slope", self.m, self.gamma, self.delta))
 

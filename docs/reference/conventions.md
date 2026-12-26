@@ -62,6 +62,10 @@ The symbols of the literature for the terms and parameters of this package:
 - The series must be finite. Named functions take one-dimensional lists or arrays. Measures and multiscale functions
   also accept batches with an explicit `axis` for time.
 - The minimum number of samples depends on the measure and its parameters.
+- Integers above 2**53, such as nanosecond timestamps, are compared and subtracted before they are rounded to floats.
+  Block means are floats and do round them. The multiscale functions therefore subtract a common offset first if the
+  statistic does not depend on the level of the series. With `func=`, a plain function as the statistic, amplitude
+  weights or weights of your own, subtract the offset yourself, as in `x - x.min()`.
 - {func}`~pyentrp.shannon_entropy` is the exception: it accepts strings, bytes and sequences of any values. An empty
   series raises `ValueError`, and an iterator or a set raises `TypeError`.
 

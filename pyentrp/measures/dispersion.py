@@ -10,8 +10,9 @@ from typing import Literal, SupportsIndex, get_args
 import numpy as np
 from numpy.typing import ArrayLike  # noqa: TC002 - runtime annotation
 
-from pyentrp._common.signal import mean_and_std, window_length
+from pyentrp._common.signal import integer_offset, mean_and_std, window_length
 from pyentrp._common.validation import (
+    FloatArray,
     IntArray,
     Series,
     check_choice,
@@ -30,18 +31,18 @@ DispersionMapping = Literal["ncdf", "linear"]
 
 
 def mapping_reference(time_series: Series, mapping: DispersionMapping) -> tuple[float, float]:
-    """Return (loc, spread) used to scale values: mean and std for "ncdf", minimum and range for "linear".
+    """Return the two numbers used to scale values: mean and std for "ncdf", minimum and maximum for "linear".
 
-    The spread is 0.0 for a constant or empty series, and the location is then unused. That is checked
-    with the range, not the std: the std of a constant float series can be a tiny nonzero number.
+    Both are 0.0 for a constant or empty series. That is checked with the extremes, not the std: the std of a
+    constant float series can be a tiny nonzero number.
 
     """
-    if time_series.size == 0 or np.ptp(time_series) == 0:
+    if time_series.size == 0:
         return 0.0, 0.0
-    if mapping == "ncdf":
-        return mean_and_std(time_series)
-    min_val = float(np.min(time_series))
-    return min_val, float(np.max(time_series)) - min_val
+    low, high = float(np.min(time_series)), float(np.max(time_series))
+    if low == high:
+        return 0.0, 0.0
+    return mean_and_std(time_series) if mapping == "ncdf" else (low, high)
 
 
 def map_to_classes(
@@ -51,18 +52,23 @@ def map_to_classes(
 
     The sample is scaled to y in [0, 1], with the normal CDF for "ncdf" or min-max scaling for "linear", and
     gets the class floor(classes * y) + 1, clamped to [1, classes]. A value on a class boundary belongs to the
-    higher class. If the reference has spread 0, every sample gets the middle class, classes // 2 + 1.
+    higher class. If the reference has no spread, every sample gets the middle class, classes // 2 + 1.
 
-    `reference` is the (loc, spread) of `mapping_reference`, by default that of the series itself. The multiscale
-    methods pass the one of the original series (see `DispersionPatterns`), as Azami et al. do for "ncdf".
+    `reference` holds the two numbers of `mapping_reference`, by default those of the series itself. The multiscale
+    methods pass the ones of the original series (see `DispersionPatterns`), as Azami et al. do for "ncdf".
 
     """
-    loc, spread = mapping_reference(time_series, mapping) if reference is None else reference
-    if spread == 0:
+    first, second = mapping_reference(time_series, mapping) if reference is None else reference
+    if (second == 0) if mapping == "ncdf" else (first == second):
         return np.full(len(time_series), classes // 2 + 1, dtype=np.int64)
 
+    # Differences of values near the largest float overflow. Halving all of them leaves the quotients as they are.
+    peak = max(float(np.max(np.abs(time_series), initial=0.0)), abs(first), abs(second))
+    if peak > np.finfo(float).max / 2:
+        time_series, first, second = time_series / 2, first / 2, second / 2
+
     if mapping == "ncdf":
-        zscores = (time_series - loc) / spread
+        zscores = (time_series - first) / second
         normal = NormalDist()
         boundaries = [normal.inv_cdf(k / classes) for k in range(1, classes)]
         if classes > 16:
@@ -75,7 +81,7 @@ def map_to_classes(
 
     # Block variances can lie far outside the original range. Bound the values
     # before the integer conversion so large positive values enter the top class.
-    y = np.clip((time_series - loc) / spread, 0.0, 1.0)
+    y = np.clip((time_series - first) / (second - first), 0.0, 1.0)
     return np.minimum(np.floor(classes * y).astype(np.int64) + 1, classes)
 
 
@@ -127,13 +133,21 @@ class DispersionPatterns:
 
     def fit(self, original: Series) -> FittedStatistic[Distribution]:
         """Calibrate the mapping to classes on the original series."""
-        reference = mapping_reference(original.astype(float, copy=False), self.mapping)
-        return FittedStatistic(partial(self._compute, reference), window_length(self.m, self.delay), mean_distribution)
+        offset = integer_offset(original)
+        reference = mapping_reference(_without_offset(original, offset), self.mapping)
+        return FittedStatistic(
+            partial(self._compute, reference, offset),
+            window_length(self.m, self.delay),
+            mean_distribution,
+            location_invariant=True,
+        )
 
     def encode(self, time_series: ArrayLike) -> PatternSequence:
         """Return ordered window codes and their alignment with the input."""
-        x = validate_series(time_series)
-        check_length(x, window_length(self.m, self.delay))
+        series = validate_series(time_series, keep_integer=True)
+        check_length(series, window_length(self.m, self.delay))
+        offset = integer_offset(series)
+        x = _without_offset(series, offset)
         reference = mapping_reference(x, self.mapping)
         return PatternSequence._from_encoded(
             self._codes(x, reference),
@@ -141,20 +155,25 @@ class DispersionPatterns:
             m=self.m,
             delay=self.delay,
             total_outcomes=self._total_outcomes(),
-            outcome_space=self._outcome_space("fixed", *reference),
+            outcome_space=self._calibrated_space(reference, offset),
         )
 
-    def _compute(self, reference: tuple[float, float], derived: DerivedSeries) -> Distribution:
-        series = derived.series.astype(float, copy=False)
+    def _compute(self, reference: tuple[float, float], offset: int, derived: DerivedSeries) -> Distribution:
+        # only means keep the level of the series
+        series = _without_offset(derived.series, offset if derived.kind == "mean" else 0)
         if derived.kind == "variance":
             reference = mapping_reference(series, self.mapping)
             outcome_space = self._outcome_space("per series")
-        else:
-            if derived.kind == "difference":
+        elif derived.kind == "difference":
+            if self.mapping == "ncdf":
+                reference = (0.0, reference[1])
+            else:
                 # Half differences of a series within a range lie in [-range / 2, range / 2].
-                spread = reference[1]
-                reference = (0.0 if self.mapping == "ncdf" else -spread / 2, spread)
-            outcome_space = self._outcome_space("fixed", *reference)
+                half = reference[1] / 2 - reference[0] / 2
+                reference = (-half, half)
+            outcome_space = self._calibrated_space(reference, 0)
+        else:
+            outcome_space = self._calibrated_space(reference, offset)
         return pattern_distribution(self._codes(series, reference), None, self._total_outcomes(), outcome_space)
 
     def _pattern_space(self) -> tuple[int, int]:
@@ -164,6 +183,10 @@ class DispersionPatterns:
     def _total_outcomes(self) -> int:
         n_symbols, length = self._pattern_space()
         return n_symbols**length
+
+    def _calibrated_space(self, reference: tuple[float, float], offset: int) -> tuple[object, ...]:
+        """Define the outcomes of a mapping whose reference is relative to `offset`."""
+        return self._outcome_space("fixed", *reference, *((offset,) if offset else ()))
 
     def _outcome_space(self, *calibration: object) -> tuple[object, ...]:
         return ("dispersion", self.classes, self.m, self.delay, self.mapping, self.fluctuation, *calibration)
@@ -177,6 +200,11 @@ class DispersionPatterns:
             # Changes shifted to 0 .. 2 * classes - 2.
             symbols = symbols[delay:] - symbols[:-delay] + (classes - 1)
         return window_codes(symbols, n_symbols, length, delay)
+
+
+def _without_offset(x: Series, offset: int) -> FloatArray:
+    """Return the series in float64, subtracting an `integer_offset` before anything is rounded."""
+    return (x - offset if offset else x).astype(float, copy=False)
 
 
 def dispersion_entropy(

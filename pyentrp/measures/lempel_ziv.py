@@ -8,6 +8,7 @@ from typing import Literal, get_args
 import numpy as np
 from numpy.typing import ArrayLike  # noqa: TC002 - runtime annotation
 
+from pyentrp._common.signal import as_float_without_integer_offset
 from pyentrp._common.validation import check_choice, validate_series
 
 Symbolization = Literal["median", "mean", "none"]
@@ -114,13 +115,14 @@ def lempel_ziv_complexity(
 
     """
     check_choice("symbolize", symbolize, get_args(Symbolization))
-    x = validate_series(time_series, keep_integer=symbolize == "none")
+    x = validate_series(time_series, keep_integer=True)
     if len(x) == 0:
         raise ValueError("time_series must not be empty.")
 
     if symbolize == "none":
         symbols = np.unique(x, return_inverse=True)[1].ravel()
     else:
+        x = as_float_without_integer_offset(x)
         threshold = np.median(x) if symbolize == "median" else np.mean(x)
         symbols = (x > threshold).astype(np.int64)
     # Labels are contiguous, but a rounded mean can encode every sample as 1.

@@ -26,6 +26,21 @@ def as_float_without_integer_offset(x: Series) -> FloatArray:
     return x.astype(float, copy=False)
 
 
+def integer_offset(x: Series) -> int:
+    """Return the integer to subtract from a series so that means and differences can be computed in float64.
+
+    It is 0 for floats, and for integers that float64 holds exactly (magnitude up to 2**53). For larger integers it
+    is the value in the range of the series nearest zero, so that ``x - offset`` fits the dtype of x.
+
+    """
+    if x.dtype.kind not in "iu" or not x.size:
+        return 0
+    low, high = int(x.min()), int(x.max())
+    if max(-low, high) <= 2**53:
+        return 0
+    return min(max(low, 0), high)
+
+
 def rescale_signal(x: FloatArray, *, headroom: int | None = None) -> FloatArray:
     """Scale by a power of two for amplitude-invariant calculations.
 

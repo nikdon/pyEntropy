@@ -130,4 +130,4 @@ def fit_matching(
         x = as_float_without_integer_offset(derived.series)
         return compute(x, radius_of(x))
 
-    return FittedStatistic(compute_derived, min_length, pool, check_kind=check_kind)
+    return FittedStatistic(compute_derived, min_length, pool, check_kind=check_kind, location_invariant=True)

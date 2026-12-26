@@ -258,5 +258,21 @@ class TestPoolArgument(unittest.TestCase):
         np.testing.assert_array_equal(result, [np.nan])
 
 
+@dataclass
+class Ones:
+    """Weights that compare by value and therefore have no hash."""
+
+    def __call__(self, x, order, delay):
+        return np.ones(len(x) - (order - 1) * delay)
+
+
+class TestPoolingUnhashableSettings(unittest.TestCase):
+    def test_weights_without_a_hash(self):
+        x = np.random.default_rng(0).standard_normal(100)
+        measure = pe.Measure(pe.OrdinalPatterns(weights=Ones()), pe.shannon)
+        expected = pe.refined_composite_multiscale(x, measure=pe.Measure(pe.OrdinalPatterns(), pe.shannon), scales=[2])
+        np.testing.assert_allclose(pe.refined_composite_multiscale(x, measure=measure, scales=[2]), expected)
+
+
 if __name__ == "__main__":
     unittest.main()

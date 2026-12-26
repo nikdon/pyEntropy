@@ -1,5 +1,6 @@
 """Scales, batches, warnings and diagnostics of the multiscale procedures."""
 
+import pickle
 import typing
 import unittest
 import warnings
@@ -294,6 +295,34 @@ class TestResultOfAUserStatistic(unittest.TestCase):
         np.testing.assert_array_equal(result.attribute("above"), [np.nan] * 3)
         np.testing.assert_array_equal(result.values["H"], [np.nan] * 3)
         self.assertFalse(result.values["H"].flags.writeable)
+
+
+class TestPickledArrays(unittest.TestCase):
+    """Arrays that are documented as read-only stay so after pickling, as when a worker process returns them."""
+
+    def test_multiscale_result(self):
+        x = np.arange(20.0) % 3
+        for functional in (pe.shannon, {"H": pe.shannon}):
+            with self.subTest(functional=functional):
+                measure = pe.Measure(pe.OrdinalPatterns(order=2), functional)
+                result = pe.multiscale(x, measure=measure, scales=[1, 2], diagnostics=True)
+                restored = pickle.loads(pickle.dumps(result))
+                values = restored.values["H"] if isinstance(restored.values, dict) else restored.values
+                for array in (values, restored.statistics, restored.status, restored.n_samples):
+                    self.assertFalse(array.flags.writeable)
+                self.assertEqual(restored.coordinates, result.coordinates)
+
+    def test_pattern_sequence(self):
+        x = np.random.default_rng(0).standard_normal(100)
+        for statistic in (pe.OrdinalPatterns(weights=pe.VarianceWeights()), pe.DispersionPatterns(classes=20, m=20)):
+            with self.subTest(statistic=statistic):
+                sequence = statistic.encode(x)
+                restored = pickle.loads(pickle.dumps(sequence))
+                np.testing.assert_array_equal(restored.codes, sequence.codes)
+                self.assertFalse(restored.codes.flags.writeable)
+                self.assertEqual(restored.weights is None, sequence.weights is None)
+                self.assertTrue(restored.weights is None or not restored.weights.flags.writeable)
+                self.assertEqual(restored.outcome_space, sequence.outcome_space)
 
 
 if __name__ == "__main__":

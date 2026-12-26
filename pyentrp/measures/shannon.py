@@ -5,12 +5,19 @@
 
 from __future__ import annotations
 
+import math
 from collections import Counter
 
 import numpy as np
 from numpy.typing import ArrayLike  # noqa: TC002 - runtime annotation
 
 from pyentrp.distributions.information import shannon_bits
+
+
+def _symbol(value: object) -> object:
+    """Return the value, with one object for every NaN and NaT: they are unequal even to themselves."""
+    missing = isinstance(value, (float, complex, np.inexact, np.datetime64, np.timedelta64)) and value != value  # noqa: PLR0124
+    return math.nan if missing else value
 
 
 def shannon_entropy(time_series: ArrayLike) -> float:
@@ -23,6 +30,7 @@ def shannon_entropy(time_series: ArrayLike) -> float:
     ----------
     time_series : np.ndarray | list | str | bytes
         One-dimensional sample data; each distinct value (or character of a string) is a symbol, and so is NaN.
+        Values of a list may have different types and need no order. Equal numbers, such as 1 and 1.0, are one symbol.
 
     Returns
     -------
@@ -32,7 +40,7 @@ def shannon_entropy(time_series: ArrayLike) -> float:
     Raises
     ------
     TypeError
-        If time_series is not a sequence, such as an iterator, a set or a single number.
+        If time_series is not a sequence, such as an iterator, a set or a single number, or a value is unhashable.
     ValueError
         If time_series is empty or not one-dimensional.
 
@@ -47,13 +55,17 @@ def shannon_entropy(time_series: ArrayLike) -> float:
     if isinstance(time_series, (str, bytes)):
         counts = np.fromiter(Counter(time_series).values(), dtype=float)
     else:
-        values = np.asarray(time_series)
+        # A common dtype would merge 1 with "1", or round large integers. Only an array already has one.
+        values = np.asarray(time_series, dtype=None if hasattr(time_series, "__array__") else object)
         # NumPy wraps an iterator or a set as one object, which would count as a single symbol
         if values.ndim == 0:
             raise TypeError(f"time_series must be a sequence of values, got {type(time_series).__name__}.")
         if values.ndim > 1:
             raise ValueError("time_series must be a 1D array.")
-        _, counts = np.unique(values, return_counts=True)
+        if values.dtype == object:
+            counts = np.fromiter(Counter(map(_symbol, values)).values(), dtype=float)
+        else:
+            _, counts = np.unique(values, return_counts=True)
 
     if counts.size == 0:
         raise ValueError("time_series must not be empty.")

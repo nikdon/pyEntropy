@@ -187,7 +187,7 @@ class TestLargeIntegers(unittest.TestCase):
         series = [b + 1, b, b + 8, b + 16]
         # integers: windows (b + 1, b, b + 8) and (b, b + 8, b + 16) are two different patterns.
         # float64 rounds b + 1 to b, which ties the first window and merges it with the second.
-        # The weights are computed in float: 3 * sum(d**2) - sum(d)**2 = 128 and 384.
-        expected = -(0.25 * math.log2(0.25) + 0.75 * math.log2(0.75))
+        # The weights use exact differences too: 3 * sum(d**2) - sum(d)**2 = 114 and 384.
+        expected = -sum(w / 498 * math.log2(w / 498) for w in (114, 384))
         self.assertAlmostEqual(pe.weighted_permutation_entropy(series, order=3), expected, places=12)
         self.assertEqual(pe.weighted_permutation_entropy(np.array(series, dtype=float), order=3), 0.0)

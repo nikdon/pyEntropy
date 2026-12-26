@@ -19,6 +19,7 @@ import numpy as np
 from numpy.typing import ArrayLike  # noqa: TC002 - resolve annotations at runtime
 
 from pyentrp._common.batch import Features, as_scalar, batch_series, empty_values, read_only_view, store
+from pyentrp._common.signal import integer_offset
 from pyentrp._common.validation import FloatArray, InsufficientDataError, Series, validate_series, warn
 from pyentrp.measure import DerivedSeries, FittedStatistic, Measure, Statistic, fit_statistic
 from pyentrp.scales.decomposition import CoarseGraining, Grid, scale_grid, tree_grid
@@ -139,6 +140,11 @@ def _traverse(
     for row, series in recordings:
         x = read_only_view(validate_series(series, keep_integer=True))
         fitted = fit_statistic(measure.statistic, x)
+        offset = integer_offset(x) if fitted.location_invariant else 0
+        if offset:
+            # calibrate again, because the settings must refer to the series that is now coarse-grained
+            x = read_only_view(x - offset)
+            fitted = fit_statistic(measure.statistic, x)
         if fitted.check_kind is not None:
             for kind in grid.kinds:
                 fitted.check_kind(kind)
@@ -168,10 +174,7 @@ def _traverse(
     if details is None:
         return values
     statistics, statuses, n_samples = details
-    status_names = statuses.astype(str)
-    for array in (*(values.values() if isinstance(values, dict) else (values,)), statistics, status_names, n_samples):
-        array.flags.writeable = False
-    return MultiscaleResult(values, statistics, status_names, n_samples, grid.coordinates)
+    return MultiscaleResult(values, statistics, statuses.astype(str), n_samples, grid.coordinates)
 
 
 # Procedures
@@ -538,7 +541,7 @@ def hierarchical(
         Finite values: one series, or several if `axis` is given. Each is calibrated on as a whole and then cut to
         the largest power-of-two length.
     depth : int, default=3
-        Number of levels of the tree, at least 1. The root is the series itself.
+        Number of levels of the tree, from 1 to 20. The root is the series itself.
     measure, func, axis, diagnostics
         As in `multiscale`.
 
@@ -553,8 +556,8 @@ def hierarchical(
     TypeError
         If depth is not an integer, or not exactly one of measure and func is given.
     ValueError
-        If depth < 1, the series or a setting is invalid, or depth > 1 and the settings have no meaning for half
-        differences.
+        If depth is below 1 or above 20, the series or a setting is invalid, or depth > 1 and the settings have no
+        meaning for half differences.
 
     Warns
     -----

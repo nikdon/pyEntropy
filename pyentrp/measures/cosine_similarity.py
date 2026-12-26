@@ -8,7 +8,7 @@ from typing import SupportsFloat, SupportsIndex
 import numpy as np
 from numpy.typing import ArrayLike  # noqa: TC002 - runtime annotation
 
-from pyentrp._common.signal import rescale_signal, window_length
+from pyentrp._common.signal import as_float_without_integer_offset, rescale_signal, window_length
 from pyentrp._common.validation import FloatArray, check_fraction, check_integer, check_length, validate_series
 from pyentrp.template_matching.search import CHUNK_ROWS, LATER
 
@@ -115,15 +115,17 @@ def cosine_similarity_entropy(
     0.367
 
     """
-    x = validate_series(time_series)
+    x = validate_series(time_series, keep_integer=True)
     m = check_integer("m", m, 1)
     delay = check_integer("delay", delay, 1)
     tolerance = check_fraction("tolerance", tolerance, closed=False)
     check_length(x, window_length(m, delay) + 1)  # two templates
     n_win = len(x) - (m - 1) * delay
     if zero_median:
-        x = rescale_signal(x, headroom=1)
+        x = rescale_signal(as_float_without_integer_offset(x), headroom=1)
         x = x - np.median(x)
+    else:
+        x = x.astype(float, copy=False)  # angles depend on the level
 
     coords = np.stack([x[k * delay : k * delay + n_win] for k in range(m)])
     # templates of zero norm have no angle: they match nothing but still count among the pairs

@@ -46,6 +46,17 @@ class MultiscaleResult:
     n_samples: NDArray[np.int64]
     coordinates: tuple[int, ...]
 
+    def __post_init__(self) -> None:
+        """Make the arrays read-only."""
+        values = self.values.values() if isinstance(self.values, dict) else (self.values,)
+        for array in (*values, self.statistics, self.status, self.n_samples):
+            array.flags.writeable = False
+
+    def __reduce__(self) -> tuple[type[MultiscaleResult], tuple[object, ...]]:
+        """Pickle the fields, and rebuild the result from them."""
+        # through the constructor, because unpickled arrays would be writable
+        return type(self), (self.values, self.statistics, self.status, self.n_samples, self.coordinates)
+
     def attribute(self, name: str) -> NDArray[Any]:
         """Return the attribute `name` of every item of `statistics`, NaN where there is none.
 

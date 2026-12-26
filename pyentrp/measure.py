@@ -70,6 +70,9 @@ class FittedStatistic(Generic[S]):
     check_kind : callable or None
         Checks a derived series kind ("mean", "variance", or "difference"). Raise ValueError for an incompatible
         setting. Multiscale procedures call it even if a series is too short to compute.
+    location_invariant : bool
+        Whether adding a constant to the series leaves the value unchanged. Multiscale procedures then subtract a
+        common offset from integers above 2**53 before they coarse-grain, because float64 cannot hold their means.
 
     """
 
@@ -77,6 +80,7 @@ class FittedStatistic(Generic[S]):
     min_length: int = 1
     pool: Callable[[Sequence[S]], S] | None = None
     check_kind: Callable[[Kind], None] | None = field(default=None, kw_only=True)
+    location_invariant: bool = field(default=False, kw_only=True)
 
 
 class Statistic(Protocol[S]):

@@ -1,5 +1,6 @@
 import math
 import unittest
+import warnings
 from collections import Counter
 
 import numpy as np
@@ -264,6 +265,18 @@ class TestAmplitude(unittest.TestCase):
             for factor in (2.0**700, 2.0**-700):
                 with self.subTest(measure=measure.__name__, factor=factor):
                     self.assertEqual(measure(x * factor), measure(x))
+
+
+class TestDispersionWideRange(unittest.TestCase):
+    """The range of a series may exceed the largest float."""
+
+    def test_linear_and_ncdf_do_not_overflow(self):
+        x = np.array([-1.0, 0.0, 1.0, 0.0, -1.0, 0.0])
+        for mapping in ("linear", "ncdf"):
+            with self.subTest(mapping), warnings.catch_warnings():
+                warnings.simplefilter("error")
+                actual = pe.dispersion_entropy(1.5e308 * x, mapping=mapping, m=2)
+                self.assertAlmostEqual(actual, pe.dispersion_entropy(x, mapping=mapping, m=2), places=12)
 
 
 if __name__ == "__main__":

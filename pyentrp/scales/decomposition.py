@@ -7,7 +7,7 @@ a series: the derived series behind each value of a procedure.
 from __future__ import annotations
 
 from collections.abc import Callable, Iterable, Iterator, Sequence  # noqa: TC003 - runtime annotation
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import partial
 from typing import Literal, SupportsIndex, get_args
 
@@ -15,11 +15,14 @@ import numpy as np
 from numpy.typing import ArrayLike  # noqa: TC002 - resolve annotations at runtime
 
 from pyentrp._common.batch import read_only_view
-from pyentrp._common.signal import as_float_without_integer_offset
+from pyentrp._common.signal import as_float_without_integer_offset, integer_offset
 from pyentrp._common.validation import FloatArray, Series, check_choice, check_integer, validate_series
 from pyentrp.measure import DerivedSeries, Kind
 
 CoarseGraining = Literal["mean", "variance"]
+
+# the tree has 2**depth - 1 nodes, about a million at this depth
+MAX_TREE_DEPTH = 20
 
 
 def coarse_grain(time_series: ArrayLike, *, scale: SupportsIndex, method: CoarseGraining = "mean") -> FloatArray:
@@ -167,7 +170,7 @@ def _offset_series(x: Series, scale: int, method: CoarseGraining, offsets: int) 
 
 def tree_grid(depth: SupportsIndex) -> Grid:
     """Return the grid of the nodes of the hierarchical tree with `depth` levels."""
-    levels = check_integer("depth", depth, 1)
+    levels = check_integer("depth", depth, 1, MAX_TREE_DEPTH)
     kinds = ("mean", "difference") if levels > 1 else ("mean",)
     return Grid(tuple(range((1 << levels) - 1)), "level", kinds, partial(_tree_cells, levels))
 
@@ -175,7 +178,11 @@ def tree_grid(depth: SupportsIndex) -> Grid:
 def _tree_cells(depth: int, x: Series, min_length: int) -> Iterator[Cell]:
     """Yield the nodes of the tree in breadth-first order, for the longest prefix whose length is a power of two."""
     size = 1 << (len(x).bit_length() - 1) if len(x) else 0
-    nodes = [DerivedSeries(x[:size])]
+    root = x[:size]
+    # Half differences of large integers are lost if the integers are rounded first. The tree is built without
+    # their offset, which is added back to the averages, the only nodes that keep the level of the series.
+    offset = integer_offset(root)
+    nodes = [DerivedSeries(read_only_view(root - offset) if offset else root)]
     for level in range(1, depth + 1):
         n_samples = size >> (level - 1)
         if n_samples < min_length:
@@ -183,7 +190,13 @@ def _tree_cells(depth: int, x: Series, min_length: int) -> Iterator[Cell]:
             continue
         if level > 1:
             nodes = [child for parent in nodes for child in _children(parent)]
-        yield from (Cell(level, n_samples, (node,)) for node in nodes)
+        yield from (Cell(level, n_samples, (_restore_level(node, offset),)) for node in nodes)
+
+
+def _restore_level(node: DerivedSeries, offset: int) -> DerivedSeries:
+    if not offset or node.kind != "mean":
+        return node
+    return replace(node, series=read_only_view(node.series + offset))
 
 
 def _children(parent: DerivedSeries) -> tuple[DerivedSeries, DerivedSeries]:
