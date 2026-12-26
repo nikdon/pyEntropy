@@ -119,6 +119,28 @@ class TestValues(unittest.TestCase):
 
 
 class TestAsMeasures(unittest.TestCase):
+    def test_one_composition_gives_equal_measures(self):
+        """Compose the same settings twice, and get equal measures with equal hashes, also after pickling."""
+        for name in compositions.__all__:
+            with self.subTest(name=name):
+                first, second = (getattr(compositions, name)() for _ in range(2))
+                self.assertEqual(first, second)
+                self.assertEqual(hash(first), hash(second))
+                copy = pickle.loads(pickle.dumps(first))
+                self.assertEqual(copy, first)
+                self.assertEqual(hash(copy), hash(first))
+
+    def test_other_settings_give_unequal_measures(self):
+        c = compositions
+        for first, second in (
+            (c.permutation_entropy(), c.permutation_entropy(normalize=True)),
+            (c.permutation_entropy(), c.permutation_entropy(order=4)),
+            (c.permutation_entropy(), c.weighted_permutation_entropy(order=3)),
+            (c.renyi_permutation_entropy(q=2), c.renyi_permutation_entropy(q=3)),
+            (c.slope_entropy(), c.slope_entropy(frequency=pe.SlopeFrequency.PATTERNS)),
+        ):
+            self.assertNotEqual(first, second)
+
     def test_q_is_checked_when_the_measure_is_made(self):
         for name in ONLY_COMPOSED - {"complexity_entropy_causality_plane"}:
             with self.subTest(measure=name), self.assertRaises(ValueError):

@@ -3,6 +3,7 @@
 import pickle
 import unittest
 from dataclasses import dataclass
+from functools import partial
 
 import numpy as np
 
@@ -36,6 +37,46 @@ class NodeLengths:
 
 
 class TestMeasure(unittest.TestCase):
+    def test_measures_compare_by_their_parts(self):
+        """Compare a partial by its function and arguments, and any other function by identity."""
+        patterns = pe.OrdinalPatterns(order=3)
+
+        def measure(functional):
+            return pe.Measure(patterns, functional)
+
+        self.assertEqual(measure(partial(pe.renyi, q=2)), measure(partial(pe.renyi, q=2)))
+        self.assertEqual(hash(measure(partial(pe.renyi, q=2))), hash(measure(partial(pe.renyi, q=2))))
+        self.assertNotEqual(measure(partial(pe.renyi, q=2)), measure(partial(pe.renyi, q=3)))
+        self.assertNotEqual(measure(partial(pe.renyi, q=2)), measure(partial(pe.tsallis, q=2)))
+        self.assertEqual(pe.Measure(partial(np.quantile, q=0.5), float), pe.Measure(partial(np.quantile, q=0.5), float))
+        self.assertNotEqual(measure(lambda d: 0.0), measure(lambda d: 0.0))
+        self.assertNotEqual(measure(pe.shannon), pe.shannon)
+
+        named = {"H": pe.shannon, "C": pe.jensen_shannon_complexity}
+        self.assertEqual(measure(named), measure(dict(reversed(named.items()))))
+        self.assertEqual(hash(measure(named)), hash(measure(dict(reversed(named.items())))))
+        self.assertNotEqual(measure(named), measure({"G": pe.shannon, "C": pe.jensen_shannon_complexity}))
+
+    def test_parts_that_cannot_be_hashed(self):
+        """Stay comparable, as a function or as a partial that holds an array."""
+
+        class Unhashable:
+            __hash__ = None
+
+            def __call__(self, value):
+                return 0.0
+
+        function = Unhashable()
+        for functional in (function, {"a": function}):
+            first, second = (pe.Measure(np.asarray, functional) for _ in range(2))
+            self.assertEqual(first, second)
+            self.assertRaises(TypeError, hash, first)
+        functional = partial(np.dot, np.ones(3))
+        first, second = (pe.Measure(np.asarray, functional) for _ in range(2))
+        self.assertEqual(first, second)
+        self.assertNotEqual(first, pe.Measure(np.asarray, partial(np.dot, np.ones(3))))
+        self.assertEqual(hash(first), hash(second))
+
     def test_a_statistic_class_is_rejected(self):
         """Say that a statistic is needed, not report a missing argument of `fit`."""
         message = "statistic must be a function"

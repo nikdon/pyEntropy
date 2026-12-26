@@ -14,7 +14,8 @@ from __future__ import annotations
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from enum import Enum, StrEnum
-from typing import Generic, Protocol, SupportsFloat, SupportsIndex, TypeVar, cast, overload
+from functools import partial
+from typing import Any, Generic, Protocol, SupportsFloat, SupportsIndex, TypeVar, cast, overload
 
 import numpy as np
 from numpy.typing import ArrayLike  # noqa: TC002 - resolve annotations at runtime
@@ -145,13 +146,34 @@ def compute_statistic(time_series: ArrayLike, statistic: Statistic[S] | Callable
     return fitted.compute(DerivedSeries(x))
 
 
-@dataclass(frozen=True, slots=True, init=False)
+def _comparable(part: object) -> object:
+    """Return what a statistic or a functional is compared and hashed by.
+
+    A `partial` equals only itself, so its function and arguments stand for it, unless an argument, such as an array,
+    cannot be hashed.
+
+    """
+    if not isinstance(part, partial):
+        return part
+    call = cast("partial[Any]", part)
+    key = (call.func, call.args, tuple(sorted(call.keywords.items())))
+    try:
+        hash(key)
+    except TypeError:
+        return call
+    return key
+
+
+@dataclass(frozen=True, slots=True, init=False, eq=False)
 class Measure(Generic[S, R]):
     """A statistic and the functional that turns its value into a number.
 
     Call a measure with a series, or pass it to a multiscale procedure. A measure holds no data of a series, so one
     measure serves any number of series. In `Measure[S, R]`, `S` is the type of the value of the statistic and `R` is
     the type of the result for one series.
+
+    Two measures are equal if their statistics and functionals are. A `partial` is compared by its function and
+    arguments. Any other function is equal only to itself, so two lambdas with the same code are unequal.
 
     Attributes
     ----------
@@ -213,6 +235,23 @@ class Measure(Generic[S, R]):
         elif not callable(functional):
             raise TypeError("functional must be a function of the value of the statistic, or a dict of such functions.")
         settle(self, statistic=statistic, functional=functional)
+
+    def __eq__(self, other: object) -> bool:
+        """Return True if `other` is a measure of the same statistic and functional."""
+        if not isinstance(other, Measure):
+            return NotImplemented
+        return self._parts() == cast("Measure[Any, Any]", other)._parts()
+
+    def __hash__(self) -> int:
+        """Hash the parts that are compared."""
+        return hash(self._parts())
+
+    def _parts(self) -> tuple[object, object]:
+        named = self._named_functionals()
+        if named is None:
+            return _comparable(self.statistic), _comparable(self.functional)
+        # names are unique, so sorting never compares two functions
+        return _comparable(self.statistic), tuple(sorted((name, _comparable(f)) for name, f in named.items()))
 
     @property
     def names(self) -> tuple[str, ...] | None:
