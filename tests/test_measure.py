@@ -36,6 +36,12 @@ class NodeLengths:
 
 
 class TestMeasure(unittest.TestCase):
+    def test_a_statistic_class_is_rejected(self):
+        """Say that a statistic is needed, not report a missing argument of `fit`."""
+        message = "statistic must be a function"
+        self.assertRaisesRegex(TypeError, message, pe.compute_statistic, [1, 2, 3], pe.OrdinalPatterns)
+        self.assertRaisesRegex(TypeError, message, pe.Measure, pe.OrdinalPatterns, pe.shannon)
+
     def test_a_statistic_and_a_function_are_independent(self):
         x = [-1, -1, -1, 1]
         self.assertEqual(pe.Measure(signs, gini)(x), 3 / 8)

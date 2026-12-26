@@ -205,7 +205,8 @@ def banded_blocks(columns: list[FloatArray], tolerance: float, blocks: Bands, in
 
         # cur[r, c]: positions start + r and start + 1 + c match on every value compared so far
         for k, column in enumerate(columns):
-            np.subtract(column[start:stop, None], column[None, start + 1 : end], out=diff)
+            with np.errstate(over="ignore"):  # a difference that overflows to inf is rightly no match
+                np.subtract(column[start:stop, None], column[None, start + 1 : end], out=diff)
             np.abs(diff, out=diff)
             if k == 0:
                 compare(diff, tolerance, out=cur)
@@ -240,7 +241,8 @@ def dense_blocks(
 
         # B[r, c] is True when |x[start + r] - x[start + 1 + c]| is within the tolerance. Entry (r + t, c + t)
         # is then the match of the pair (start + r, start + 1 + c) at offset t inside the windows
-        diff = np.subtract(x[start : end + length - 1, None], x[None, start + 1 :])
+        with np.errstate(over="ignore"):  # a difference that overflows to inf is rightly no match
+            diff = np.subtract(x[start : end + length - 1, None], x[None, start + 1 :])
         np.abs(diff, out=diff)
         B = compare(diff, tolerance)
 

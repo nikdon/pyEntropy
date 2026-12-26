@@ -100,6 +100,34 @@ class TestVarianceCoarseGraining(unittest.TestCase):
                 ),
             )
 
+    def test_equal_variances_of_whole_numbers_are_equal(self):
+        """Order the variances of whole numbers by their exact values, not by rounding errors."""
+        blocks = np.array([(0, 1, 3), (0, 3, 1)])[np.random.default_rng(3).integers(0, 2, 300)].ravel()
+        for x in (blocks, blocks.astype(float)):
+            np.testing.assert_array_equal(pe.coarse_grain(x, scale=3, method="variance"), 7 / 3)
+            result = pe.multiscale(
+                x, measure=pe.compositions.permutation_entropy(), scales=[3], coarse_graining="variance"
+            )
+            np.testing.assert_array_equal(result, [0.0])
+
+    def test_variances_outside_float64_raise(self):
+        """Refuse variances that overflow to inf or underflow to 0, instead of computing on them."""
+        measure = pe.compositions.permutation_entropy()
+        for scale in (1e160, 1e-170):
+            with self.subTest(scale=scale), np.errstate(over="raise"):
+                self.assertRaisesRegex(ValueError, "Rescale", pe.coarse_grain, X * scale, scale=2, method="variance")
+                for method in METHODS[:2]:
+                    self.assertRaisesRegex(
+                        ValueError,
+                        "Rescale",
+                        method,
+                        X * scale,
+                        measure=measure,
+                        scales=[2, 3],
+                        coarse_graining="variance",
+                    )
+        np.testing.assert_array_equal(pe.coarse_grain([1.0], scale=2, method="variance"), [])
+
     def test_validation(self):
         """Reject unknown coarse-graining methods."""
         for method in METHODS:

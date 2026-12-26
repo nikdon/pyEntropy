@@ -163,6 +163,16 @@ class TestSlopeEntropy(unittest.TestCase):
 
 
 class TestLempelZivComplexity(unittest.TestCase):
+    def test_values_near_the_largest_float(self):
+        """Binarize at the mean or median without overflowing its sum."""
+        x = np.random.default_rng(0).standard_normal(600)
+        huge = x * (1.7e308 / np.abs(x).max())
+        for mode in ("mean", "median"):
+            with self.subTest(mode=mode), np.errstate(over="raise", invalid="raise"):
+                self.assertEqual(
+                    pe.lempel_ziv_complexity(huge, symbolize=mode), pe.lempel_ziv_complexity(x, symbolize=mode)
+                )
+
     def test_python_list_mixing_large_unsigned_and_small_integers(self):
         x = [2**63 + 1, 2**63 + 2, 0] * 2
         self.assertEqual(

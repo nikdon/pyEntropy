@@ -161,6 +161,13 @@ class TestMatchingStrategies(unittest.TestCase):
 
 
 class TestSampleEntropyValidation(unittest.TestCase):
+    def test_no_warning_for_differences_that_overflow(self):
+        """A difference of inf is no match, so very large values give the same result without a warning."""
+        for n in (80, 600):
+            x = np.random.default_rng(0).standard_normal(n)
+            with self.subTest(n=n), np.errstate(over="raise"):
+                self.assertEqual(pe.sample_entropy(x * 4e307, m=1), pe.sample_entropy(x, m=1))
+
     def test_invalid_values(self):
         """Reject bad lengths, tolerances and non-finite data with ValueError."""
         ts = TS_SAMPLE_ENTROPY

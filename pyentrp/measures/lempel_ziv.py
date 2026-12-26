@@ -9,7 +9,7 @@ from enum import Enum, StrEnum
 import numpy as np
 from numpy.typing import ArrayLike  # noqa: TC002 - runtime annotation
 
-from pyentrp._common.signal import as_float_without_integer_offset
+from pyentrp._common.signal import as_float_without_integer_offset, rescale_signal
 from pyentrp._common.validation import FloatArray, IntArray, Series, validate_series
 
 
@@ -81,7 +81,8 @@ def lempel_ziv_phrases(symbols: list[int]) -> int:
 
 def _above(x: Series, center: Callable[[FloatArray], np.floating]) -> IntArray:
     """Return 1 for every value above the center of the series, and 0 for the others."""
-    values = as_float_without_integer_offset(x)
+    # the sum behind a mean or a median of very large values would overflow
+    values = rescale_signal(as_float_without_integer_offset(x), headroom=len(x).bit_length())
     return (values > center(values)).astype(np.int64)
 
 

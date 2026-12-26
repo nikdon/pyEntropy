@@ -113,8 +113,9 @@ def slope_entropy(
 ) -> Measure[Distribution, float]:
     """Compose slope entropy: the entropy of the patterns of small and large differences.
 
-    Do not use ``frequency=SlopeFrequency.PATTERNS`` with `pyentrp.refined_composite_multiscale`: the result then
-    depends on the number of coarse-grained series.
+    Do not use ``frequency=SlopeFrequency.PATTERNS`` with `pyentrp.refined_composite_multiscale`. It raises ValueError,
+    because that frequency needs counts. With ``pool=pyentrp.pooled_counts``, the result depends on the number of
+    coarse-grained series.
 
     Parameters
     ----------

@@ -49,6 +49,18 @@ def prepare_centered_T(x: FloatArray, m: int, n_vectors: int, inv_tol: float) ->
     return np.ascontiguousarray(cent.T)
 
 
+def _representable(x: FloatArray, tolerance: float, m: int) -> tuple[FloatArray, float]:
+    """Scale the series and the tolerance by the same power of two, which leaves every distance / tolerance as it is.
+
+    Both are returned unchanged unless 1 / tolerance or the sum of a template of m + 1 samples would overflow.
+
+    """
+    exponent = math.frexp(float(np.max(np.abs(x))))[1]
+    up = -math.frexp(tolerance)[1] if tolerance < np.finfo(float).tiny else 0
+    shift = min(up, int(np.finfo(float).maxexp) - (m + 1).bit_length() - exponent)
+    return (np.ldexp(x, shift), math.ldexp(tolerance, shift)) if shift else (x, tolerance)
+
+
 def compute_phi(cent_T: FloatArray | None, exponent: float, chunk_size: int = 32) -> float:
     """Return the mean of exp(-d ** exponent) over all pairs of distinct vectors.
 
@@ -112,7 +124,7 @@ class FuzzyStatus(StrEnum):
     """Whether the fuzzy entropy of `FuzzyTemplateMatches` is defined.
 
     - OK: both mean similarities are positive.
-    - ZERO_SIMILARITY: a mean similarity is 0, so the entropy is NaN.
+    - ZERO_SIMILARITY: a mean similarity is not positive, so the entropy is NaN.
     """
 
     OK = "ok"
@@ -155,7 +167,8 @@ class FuzzyTemplateMatches:
     @property
     def status(self) -> FuzzyStatus:
         """Whether both similarities are positive, so that the entropy rate is defined."""
-        return FuzzyStatus.OK if self.similarity_m and self.similarity_m1 else FuzzyStatus.ZERO_SIMILARITY
+        positive = self.similarity_m > 0 and self.similarity_m1 > 0
+        return FuzzyStatus.OK if positive else FuzzyStatus.ZERO_SIMILARITY
 
     def entropy_rate(self) -> float:
         """Calculate fuzzy entropy in nats. Warn and return NaN if a similarity is zero."""
@@ -223,7 +236,8 @@ class FuzzyTemplateMatching:
         else:
             # both lengths use the same number of templates (the first n_vectors)
             n_vectors = len(x) - m
-            inv_tol = 1.0 / tolerance
+            x, scaled = _representable(x, tolerance, m)
+            inv_tol = 1.0 / scaled
             similarity_m = compute_phi(prepare_centered_T(x, m, n_vectors, inv_tol), exponent)
             similarity_m1 = compute_phi(prepare_centered_T(x, m + 1, n_vectors, inv_tol), exponent)
         return FuzzyTemplateMatches(

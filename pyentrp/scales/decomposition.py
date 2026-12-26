@@ -63,7 +63,8 @@ def coarse_grain(
     TypeError
         If scale is not an integer.
     ValueError
-        If scale is too small, method is unknown, or time_series is not 1D or contains non-finite values.
+        If scale is too small, method is unknown, time_series is not 1D or contains non-finite values, or the variances
+        are too large or too small for float64.
 
     Examples
     --------
@@ -90,9 +91,7 @@ def _coarse(x: Series, scale: int, method: CoarseGraining) -> Series:
             case CoarseGraining.MEAN:
                 result = np.mean(blocks, axis=1)
             case CoarseGraining.VARIANCE:
-                # The rounded mean of a constant block would leave a spurious variance; differences are exactly 0.
-                differences = as_float_without_integer_offset(blocks)
-                result = np.var(differences - differences[:, :1], axis=1, ddof=1)
+                result = _block_variances(as_float_without_integer_offset(blocks))
     # A reduction can overflow even if the result fits. Recompute only those
     # blocks in binary-scaled units and restore the original units afterward.
     retry = ~np.isfinite(result)
@@ -106,8 +105,28 @@ def _coarse(x: Series, scale: int, method: CoarseGraining) -> Series:
                 result[retry] = np.ldexp(means, exponents)
             case CoarseGraining.VARIANCE:
                 rows -= rows[:, :1]
-                result[retry] = np.ldexp(np.var(rows, axis=1, ddof=1), 2 * exponents)
+                with np.errstate(over="ignore"):  # a variance that does not fit raises below
+                    result[retry] = np.ldexp(np.var(rows, axis=1, ddof=1), 2 * exponents)
+    if method == CoarseGraining.VARIANCE:
+        # variances that are all 0 although samples differ come from squares too small to hold, not from the series
+        too_small = np.max(result, initial=0.0) < np.finfo(float).tiny and np.any(blocks != blocks[:, :1])
+        if too_small or not np.all(np.isfinite(result)):
+            raise ValueError("The block variances are too large or too small for float64. Rescale time_series.")
     return result
+
+
+def _block_variances(blocks: FloatArray) -> FloatArray:
+    """Return the unbiased variance of each row. Rows of whole numbers with equal variance give equal floats."""
+    size = blocks.shape[1]
+    # The rounded mean of a constant block would leave a spurious variance; differences are exactly 0.
+    differences = blocks - blocks[:, :1]
+    # np.var rounds by the order of the samples. For small whole numbers, the numerator below is exact, so that only the
+    # division rounds.
+    whole = np.all(differences == np.trunc(differences))
+    if whole and size * np.max(np.abs(differences), initial=0.0) < 2**26:
+        total = np.sum(differences, axis=1)
+        return (size * np.sum(differences**2, axis=1) - total**2) / (size * (size - 1))
+    return np.var(differences, axis=1, ddof=1)
 
 
 def _half_sum(a: FloatArray, b: FloatArray) -> FloatArray:

@@ -109,12 +109,17 @@ class Statistic(Protocol[S]):
 
 def fit_statistic(statistic: Statistic[S] | Callable[[Series], S], x: Series) -> FittedStatistic[S]:
     """Fit a statistic on a series. A plain function is wrapped so that it gets a writable copy of each series."""
+    _check_statistic(statistic)
     fit = getattr(statistic, "fit", None)
     if callable(fit):
         return cast("FittedStatistic[S]", fit(x))
-    if callable(statistic):
-        return FittedStatistic(lambda derived: statistic(derived.series.copy()))
-    raise TypeError("statistic must be a function of a series or an object with a fit method.")
+    return FittedStatistic(lambda derived: cast("Callable[[Series], S]", statistic)(derived.series.copy()))
+
+
+def _check_statistic(statistic: object) -> None:
+    # a class is callable and has `fit`, but it is not a statistic until it is called with its settings
+    if isinstance(statistic, type) or not (callable(statistic) or callable(getattr(statistic, "fit", None))):
+        raise TypeError("statistic must be a function of a series or an object with a fit method.")
 
 
 @overload
@@ -200,8 +205,7 @@ class Measure(Generic[S, R]):
         statistic: Statistic[S] | Callable[[Series], S],
         functional: Callable[[S], SupportsFloat] | Mapping[str, Callable[[S], SupportsFloat]],
     ) -> None:
-        if isinstance(statistic, type) or not (callable(statistic) or callable(getattr(statistic, "fit", None))):
-            raise TypeError("statistic must be a function of a series or an object with a fit method.")
+        _check_statistic(statistic)
         if isinstance(functional, Mapping):
             functional = dict(cast("Mapping[str, Callable[[S], SupportsFloat]]", functional))
             if not functional or not all(isinstance(name, str) and callable(f) for name, f in functional.items()):

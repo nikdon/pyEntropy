@@ -294,7 +294,8 @@ def multiscale(
     TypeError
         If scales is not an ordered sequence of integers, or not exactly one of measure and func is given.
     ValueError
-        If the scales are empty, repeated or not positive, or the series or a setting is invalid.
+        If the scales are empty, repeated or not positive, the series or a setting is invalid, or the block variances
+        are too large or too small for float64.
 
     Warns
     -----

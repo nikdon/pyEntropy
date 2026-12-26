@@ -12,7 +12,6 @@ repository-code: "https://github.com/nikdon/pyEntropy"
 url: "https://pypi.org/project/pyentrp/"
 abstract: "A NumPy-only Python library for entropy analysis of time series: sample, permutation, multiscale, fuzzy, dispersion and Shannon entropy."
 doi: "10.5281/zenodo.17727789"
-date-released: "2026-10-28"
 keywords:
   - entropy
   - time-series

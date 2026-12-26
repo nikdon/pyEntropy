@@ -145,6 +145,24 @@ class TestFuzzyEntropy(unittest.TestCase):
         self.assertRaises(TypeError, pe.fuzzy_entropy, TIME_SERIES, m=2.0)
 
 
+class TestFuzzyExtremeAmplitudes(unittest.TestCase):
+    def test_amplitude_does_not_change_the_value(self):
+        """Keep the sums of templates and 1 / tolerance finite at both ends of the float range."""
+        x = np.random.default_rng(0).standard_normal(300)
+        scales = (1.7e308 / np.abs(x).max(), 1e-310)
+        for m in (1, 2, 3):
+            expected = pe.fuzzy_entropy(x, m=m)
+            for scale in scales:
+                with self.subTest(m=m, scale=scale), np.errstate(over="raise", invalid="raise"):
+                    self.assertAlmostEqual(pe.fuzzy_entropy(x * scale, m=m), expected, places=9)
+
+    def test_nan_similarity_is_not_ok(self):
+        matches = pe.FuzzyTemplateMatches(
+            m=2, tolerance=1.0, exponent=2.0, n_samples=10, similarity_m=float("nan"), similarity_m1=0.5
+        )
+        self.assertEqual(matches.status, pe.FuzzyStatus.ZERO_SIMILARITY)
+
+
 class TestFuzzySign(unittest.TestCase):
     def test_constant_series_explicit_tolerance_is_positive_zero(self):
         """Return +0.0 (not -0.0) for a constant series with an explicit tolerance."""
