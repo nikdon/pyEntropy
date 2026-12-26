@@ -1,7 +1,4 @@
-"""Singular value decomposition entropy, from the singular values of the delay-embedding matrix.
-
-`SingularSpectrum` is the statistic, and `svd_entropy` the measure.
-"""
+"""Singular value decomposition entropy, from the singular values of the delay-embedding matrix."""
 
 from __future__ import annotations
 
@@ -35,7 +32,6 @@ class SingularSpectrum:
     delay: int
 
     def __init__(self, *, m: SupportsIndex = 3, delay: SupportsIndex = 1) -> None:
-        """Check and store the settings, described under Attributes."""
         settle(self, m=check_integer("m", m, 1), delay=check_integer("delay", delay, 1))
 
     def fit(self, original: Series) -> FittedStatistic[Distribution]:

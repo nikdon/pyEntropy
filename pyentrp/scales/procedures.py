@@ -259,7 +259,8 @@ def multiscale(
         A statistic and a functional of its value. The statistic is calibrated once on each original series.
     func : callable, optional
         A function of a series that returns a real number, instead of `measure`. It gets a writable copy of each
-        coarse-grained series with its dtype preserved.
+        coarse-grained series with its dtype preserved. It computes data-dependent settings, such as the default
+        tolerance of `sample_entropy`, from each of those series. Use `measure` to fix them on the original series.
     axis : int, optional
         The time axis of several series. The other axes keep their order and the scale axis is appended.
     coarse_graining : {"mean", "variance"}, default="mean"

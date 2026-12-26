@@ -1,7 +1,4 @@
-"""Spectral entropy, from the power of a series at each frequency.
-
-`PowerSpectrum` is the statistic, and `spectral_entropy` the measure.
-"""
+"""Spectral entropy, from the power of a series at each frequency."""
 
 from __future__ import annotations
 
@@ -75,7 +72,6 @@ class PowerSpectrum:
         nperseg: SupportsIndex | None = None,
         band: tuple[SupportsFloat, SupportsFloat] | None = None,
     ) -> None:
-        """Check and store the settings, described under Attributes."""
         fs = float(fs)
         if not (fs > 0 and math.isfinite(fs)):
             raise ValueError("fs must be a positive finite number.")

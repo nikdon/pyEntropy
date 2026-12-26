@@ -1,7 +1,4 @@
-"""Slope entropy, from the patterns of small and large differences.
-
-`SlopePatterns` is the statistic, `slope_entropy` the measure, and `slope_symbols` turns differences into symbols.
-"""
+"""Slope entropy, from the patterns of small and large differences."""
 
 from __future__ import annotations
 
@@ -60,7 +57,6 @@ class SlopePatterns:
     delta: float
 
     def __init__(self, *, m: SupportsIndex = 3, gamma: SupportsFloat = 1.0, delta: SupportsFloat = 1e-3) -> None:
-        """Check and store the settings, described under Attributes."""
         m = check_integer("m", m, 2)
         gamma, delta = float(gamma), float(delta)
         if not delta >= 0:

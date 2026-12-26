@@ -1,7 +1,4 @@
-"""Corrected conditional entropy: how well the preceding levels of a series predict the next one.
-
-`corrected_conditional_entropy` is the measure, and `quantize` turns samples into levels.
-"""
+"""Corrected conditional entropy: how well the preceding levels of a series predict the next one."""
 
 from __future__ import annotations
 

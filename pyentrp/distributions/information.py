@@ -50,6 +50,13 @@ def shannon(distribution: Distribution, *, normalize: bool = False) -> float:
     """Return Shannon entropy in bits, optionally divided by log2 of `total_outcomes`.
 
     It takes a distribution. `shannon_entropy` takes a series and gives the entropy of the distribution of its values.
+    The result is 0.0 if the probabilities are undefined.
+
+    Raises
+    ------
+    ValueError
+        If `normalize` is True and `total_outcomes` is unknown.
+
     """
     total_outcomes = _require_total_outcomes(distribution) if normalize else None
     if distribution.status != "ok":
@@ -58,7 +65,28 @@ def shannon(distribution: Distribution, *, normalize: bool = False) -> float:
 
 
 def renyi(distribution: Distribution, *, q: SupportsFloat = 2.0, normalize: bool = False) -> float:
-    """Return Rényi entropy in bits for finite q > 0 other than 1."""
+    """Return Rényi entropy in bits of order q.
+
+    Parameters
+    ----------
+    distribution : Distribution
+        Its outcomes and probabilities.
+    q : float, default=2
+        A finite number > 0 other than 1.
+    normalize : bool, default=False
+        Divide by the entropy of the uniform distribution over `total_outcomes`.
+
+    Returns
+    -------
+    entropy : float
+        At least 0. It is 0.0 if the probabilities are undefined.
+
+    Raises
+    ------
+    ValueError
+        If q is out of range, or `normalize` is True and `total_outcomes` is unknown.
+
+    """
     q = check_order(q)
     total_outcomes = _require_total_outcomes(distribution) if normalize else None
     if distribution.status != "ok":
@@ -93,7 +121,28 @@ def _normalize_tsallis(value: float, n_states: int, q: float) -> float:
 
 
 def tsallis(distribution: Distribution, *, q: SupportsFloat = 2.0, normalize: bool = False) -> float:
-    """Return Tsallis entropy for finite q > 0 other than 1."""
+    """Return Tsallis entropy of order q.
+
+    Parameters
+    ----------
+    distribution : Distribution
+        Its outcomes and probabilities.
+    q : float, default=2
+        A finite number > 0 other than 1.
+    normalize : bool, default=False
+        Divide by the entropy of the uniform distribution over `total_outcomes`.
+
+    Returns
+    -------
+    entropy : float
+        At least 0. It is 0.0 if the probabilities are undefined.
+
+    Raises
+    ------
+    ValueError
+        If q is out of range, or `normalize` is True and `total_outcomes` is unknown.
+
+    """
     q = check_order(q)
     total_outcomes = _require_total_outcomes(distribution) if normalize else None
     if distribution.status != "ok":
@@ -116,7 +165,14 @@ def tsallis(distribution: Distribution, *, q: SupportsFloat = 2.0, normalize: bo
 def jensen_shannon_complexity(distribution: Distribution) -> float:
     """Return normalized Shannon entropy times normalized Jensen-Shannon divergence from uniform.
 
-    It takes a distribution. `statistical_complexity` takes a series and applies this to its ordinal patterns.
+    It takes a distribution. `statistical_complexity` takes a series and applies this to its ordinal patterns. The
+    result is 0.0 if the probabilities are undefined.
+
+    Raises
+    ------
+    ValueError
+        If `total_outcomes` is unknown.
+
     """
     total_outcomes = _require_total_outcomes(distribution)
     if distribution.status != "ok" or total_outcomes <= 1:

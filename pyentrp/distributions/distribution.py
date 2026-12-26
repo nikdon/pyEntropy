@@ -32,7 +32,8 @@ DistributionStatus = Literal["ok", "empty", "zero_weight"]
 class Distribution:
     """A discrete distribution: read-only counts, weights or probabilities of outcomes.
 
-    Constructors take a 1D vector and optional unique outcomes (a 1D array of labels or a 2D array of row labels).
+    Make one with `from_counts`, `from_weights` or `from_probabilities`. Each takes a 1D vector and, by keyword,
+    `outcomes`, `total_outcomes` and `outcome_space`. `outcomes` is a 1D array of unique labels or a 2D array of rows.
     Without outcomes, the entries are indexed by contiguous integers, and `total_outcomes` is inferred from the length.
     With outcomes, an omitted `total_outcomes` means that the size of the outcome space is unknown. Equal values of
     `outcome_space` identify the same definition of the outcomes when distributions are pooled.

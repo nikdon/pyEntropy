@@ -21,7 +21,7 @@ The rules on this page apply to every function.
 | `order` | Order of the ordinal patterns, equal to their embedding dimension. It is used by the permutation entropies and statistical complexity. |
 | `delay` | Time delay: the distance between the samples of a pattern or embedding vector. 1 means neighbors. |
 | `tolerance` | Tolerance r: the distance threshold for a match between two templates. The next table lists the units. |
-| `normalize` | Divide by the largest possible value, so that the result lies between 0 and 1. Lempel-Ziv complexity and corrected conditional entropy are the exceptions. The first is divided by the value expected for a long random series and exceeds 1 for some series. The second is divided by the Shannon entropy of the levels. |
+| `normalize` | Divide by the largest possible value, so that the result lies between 0 and 1. Lempel-Ziv complexity and corrected conditional entropy are the exceptions. The first is divided by the value expected for a long random series and exceeds 1 for some series. The second is divided by the Shannon entropy of the levels. The default is False, but True for distribution entropy and Lempel-Ziv complexity, as their papers define them normalized. |
 | `scales` | Ordered, distinct positive integers. {func}`~pyentrp.hierarchical` takes `depth`, the number of levels of its tree. Default depth: 3. |
 
 The unit of `tolerance` depends on the measure:

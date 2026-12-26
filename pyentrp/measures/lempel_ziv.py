@@ -1,7 +1,4 @@
-"""Lempel-Ziv complexity, from the number of new phrases in a sequence of symbols.
-
-`lempel_ziv_complexity` is the measure, and `lempel_ziv_phrases` counts the phrases of a list of symbols.
-"""
+"""Lempel-Ziv complexity, from the number of new phrases in a sequence of symbols."""
 
 from __future__ import annotations
 

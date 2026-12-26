@@ -179,7 +179,6 @@ class Measure(Generic[S, R]):
         statistic: Statistic[S] | Callable[[Series], S],
         functional: Callable[[S], SupportsFloat] | Mapping[str, Callable[[S], SupportsFloat]],
     ) -> None:
-        """Check and store the statistic and the functional or functionals."""
         if isinstance(statistic, type) or not (callable(statistic) or callable(getattr(statistic, "fit", None))):
             raise TypeError("statistic must be a function of a series or an object with a fit method.")
         if isinstance(functional, Mapping):

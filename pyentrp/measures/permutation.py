@@ -1,8 +1,4 @@
-"""Ordinal patterns: permutation entropy, its weighted variants and statistical complexity.
-
-`OrdinalPatterns` is the statistic, `VarianceWeights` and `AmplitudeWeights` weight its windows, and each named function
-applies a functional to its distribution.
-"""
+"""Ordinal patterns: permutation entropy, its weighted variants and statistical complexity."""
 
 from __future__ import annotations
 
@@ -177,7 +173,6 @@ class AmplitudeWeights:
     amplitude: float
 
     def __init__(self, *, amplitude: SupportsFloat = 0.5) -> None:
-        """Check and store the settings, described under Attributes."""
         settle(self, amplitude=check_fraction("amplitude", amplitude, closed=True))
 
     def __call__(self, x: Series, order: int, delay: int) -> FloatArray:
@@ -211,7 +206,6 @@ class OrdinalPatterns:
     def __init__(
         self, *, order: SupportsIndex = 3, delay: SupportsIndex = 1, weights: WindowWeights | None = None
     ) -> None:
-        """Check and store the settings, described under Attributes."""
         if weights is not None and (isinstance(weights, type) or not callable(weights)):
             raise TypeError("weights must be a function of the series, order and delay, such as VarianceWeights().")
         settle(
@@ -316,14 +310,12 @@ def permutation_entropy(
     1. Permutation entropy with order 2
 
         >>> x = [4, 7, 9, 10, 6, 11, 3]
-        >>> # Return a value between 0 and log2(factorial(order))
         >>> round(permutation_entropy(x, order=2), 3)
         0.918
 
     2. Normalized permutation entropy with order 3
 
         >>> x = [4, 7, 9, 10, 6, 11, 3]
-        >>> # Return a value between 0 and 1
         >>> round(permutation_entropy(x, order=3, normalize=True), 3)
         0.589
 
@@ -381,14 +373,12 @@ def weighted_permutation_entropy(
     1. Weighted permutation entropy with order 2
 
         >>> x = [4, 7, 9, 10, 6, 11, 3]
-        >>> # Return a value between 0 and log2(factorial(order))
         >>> round(weighted_permutation_entropy(x, order=2), 3)
         0.913
 
     2. Normalized weighted permutation entropy with order 3
 
         >>> x = [4, 7, 9, 10, 6, 11, 3]
-        >>> # Return a value between 0 and 1
         >>> round(weighted_permutation_entropy(x, order=3, normalize=True), 3)
         0.547
 

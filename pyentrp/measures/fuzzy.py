@@ -1,8 +1,4 @@
-"""Fuzzy entropy: sample entropy with a degree of similarity instead of a binary match.
-
-`FuzzyTemplateMatching` is the statistic, `FuzzyTemplateMatches` the class of its value, and `fuzzy_entropy` the
-measure.
-"""
+"""Fuzzy entropy: sample entropy with a degree of similarity instead of a binary match."""
 
 from __future__ import annotations
 
@@ -197,7 +193,6 @@ class FuzzyTemplateMatching:
     def __init__(
         self, *, m: SupportsIndex = 2, tolerance: Tolerance = DEFAULT_TOLERANCE, exponent: SupportsFloat = 2.0
     ) -> None:
-        """Check and store the settings, described under Attributes."""
         m = check_integer("m", m, 1)
         tolerance = check_tolerance(tolerance)
         exponent = float(exponent)

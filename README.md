@@ -166,7 +166,7 @@ A function of these Python packages that returns one number also works with `fun
 ## Citing
 
 If pyentrp contributes to your research, please cite it. The "Cite this repository" button on GitHub exports the entry
-in [`CITATION.cff`](CITATION.cff). The BibTeX entry is:
+in [`CITATION.cff`](https://github.com/nikdon/pyEntropy/blob/master/CITATION.cff). The BibTeX entry is:
 
 ```bibtex
 @software{pyentrp,
@@ -195,4 +195,4 @@ measure.
 
 ## License
 
-Apache-2.0. See [LICENSE](LICENSE).
+Apache-2.0. See [LICENSE](https://github.com/nikdon/pyEntropy/blob/master/LICENSE).

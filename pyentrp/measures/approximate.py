@@ -1,8 +1,4 @@
-"""Approximate entropy, which counts each template as matching itself, unlike sample entropy.
-
-`TemplatewiseMatching` is the statistic, `TemplatewiseMatches` the class of its value, and `approximate_entropy` the
-measure.
-"""
+"""Approximate entropy, which counts each template as matching itself, unlike sample entropy."""
 
 from __future__ import annotations
 
@@ -75,7 +71,6 @@ class TemplatewiseMatching:
     tolerance: float | StandardDeviationTolerance
 
     def __init__(self, *, m: SupportsIndex = 2, tolerance: Tolerance = DEFAULT_TOLERANCE) -> None:
-        """Check and store the settings, described under Attributes."""
         settle(self, m=check_integer("m", m, 1), tolerance=check_tolerance(tolerance))
 
     def fit(self, original: Series) -> FittedStatistic[TemplatewiseMatches]:

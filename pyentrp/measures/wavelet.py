@@ -1,7 +1,4 @@
-"""Wavelet entropy, from the energy of a series at each level of the discrete wavelet transform.
-
-`WaveletEnergy` is the statistic, `wavelet_entropy` the measure, and `dwt_step` one level of the transform.
-"""
+"""Wavelet entropy, from the energy of a series at each level of the discrete wavelet transform."""
 
 from __future__ import annotations
 
@@ -187,7 +184,6 @@ class WaveletEnergy:
     levels: int | None
 
     def __init__(self, *, wavelet: Wavelet = "db4", levels: SupportsIndex | None = None) -> None:
-        """Check and store the settings, described under Attributes."""
         check_choice("wavelet", wavelet, DAUBECHIES)
         settle(self, wavelet=wavelet, levels=None if levels is None else check_integer("levels", levels, 2))
 

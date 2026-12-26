@@ -1,7 +1,4 @@
-"""Bubble entropy, from the number of swaps that sort each window.
-
-`bubble_entropy` is the measure, and `inversion_counts` gives the swaps of every window.
-"""
+"""Bubble entropy, from the number of swaps that sort each window."""
 
 from __future__ import annotations
 

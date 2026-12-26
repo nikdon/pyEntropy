@@ -1,8 +1,4 @@
-"""Dispersion entropy and reverse dispersion entropy, from the patterns of amplitude classes.
-
-`DispersionPatterns` is the statistic, `dispersion_entropy` and `reverse_dispersion_entropy` are the measures, and
-`map_to_classes` turns samples into classes.
-"""
+"""Dispersion entropy and reverse dispersion entropy, from the patterns of amplitude classes."""
 
 from __future__ import annotations
 
@@ -121,7 +117,6 @@ class DispersionPatterns:
         mapping: DispersionMapping = "ncdf",
         fluctuation: bool = False,
     ) -> None:
-        """Check and store the settings, described under Attributes."""
         classes = check_integer("classes", classes, 2)
         m = check_integer("m", m, 1)
         delay = check_integer("delay", delay, 1)

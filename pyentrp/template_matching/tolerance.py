@@ -39,7 +39,6 @@ class StandardDeviationTolerance:
     reference: ToleranceReference
 
     def __init__(self, factor: SupportsFloat = 0.2, *, reference: ToleranceReference = "original") -> None:
-        """Check and store the settings, described under Attributes."""
         factor = float(factor)
         if not (factor > 0 and math.isfinite(factor)):
             raise ValueError("factor must be a positive finite number.")

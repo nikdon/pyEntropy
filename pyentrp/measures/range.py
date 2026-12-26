@@ -1,7 +1,4 @@
-"""Range entropy: sample or approximate entropy with a distance that is independent of the amplitude.
-
-`range_entropy` is the measure, and `range_match_blocks` finds the pairs within the range distance.
-"""
+"""Range entropy: sample or approximate entropy with a distance that is independent of the amplitude."""
 
 from __future__ import annotations
 

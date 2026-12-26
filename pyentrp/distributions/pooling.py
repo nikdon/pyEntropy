@@ -97,6 +97,12 @@ def mean_distribution(parts: Sequence[Distribution]) -> Distribution:
 
     Each distribution with defined probabilities has the same weight. Empty and zero-weight distributions are left out.
     The result has no counts or weights, also if only one distribution was pooled.
+
+    Raises
+    ------
+    ValueError
+        If there is no distribution, one has no `outcome_space`, or their outcomes are not compatible.
+
     """
     _check_poolable(parts)
     first = parts[0]
@@ -124,6 +130,12 @@ def pooled_counts(parts: Sequence[Distribution]) -> Distribution:
 
     A distribution with more observations has more influence than in `mean_distribution`. Distributions without counts
     raise ValueError.
+
+    Raises
+    ------
+    ValueError
+        As in `mean_distribution`, if a distribution has no counts, or if the total does not fit in 64 bits.
+
     """
     _check_poolable(parts)
     counts = [part.counts for part in parts if part.counts is not None]

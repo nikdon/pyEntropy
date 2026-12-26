@@ -1,8 +1,4 @@
-"""Distribution entropy, from the distances between all pairs of templates.
-
-`DistanceHistogram` is the statistic, `distribution_entropy` the measure, and `closest_pair_distance` finds the smallest
-distance.
-"""
+"""Distribution entropy, from the distances between all pairs of templates."""
 
 from __future__ import annotations
 
@@ -86,7 +82,6 @@ class DistanceHistogram:
     bins: int | BinRule
 
     def __init__(self, *, m: SupportsIndex = 2, delay: SupportsIndex = 1, bins: SupportsIndex | BinRule = 512) -> None:
-        """Check and store the settings, described under Attributes."""
         m = check_integer("m", m, 1)
         delay = check_integer("delay", delay, 1)
         if not isinstance(bins, str):

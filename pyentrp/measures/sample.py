@@ -1,8 +1,4 @@
-"""Sample entropy, from the number of matching templates of m and of m + 1 samples.
-
-`TemplateMatching` is the statistic, `TemplateMatches` the class of its value, `sample_entropy` the measure, and
-`count_template_matches` counts the pairs for every template length.
-"""
+"""Sample entropy, from the number of matching templates of m and of m + 1 samples."""
 
 from __future__ import annotations
 
@@ -124,7 +120,6 @@ class TemplateMatching:
     tolerance: float | StandardDeviationTolerance
 
     def __init__(self, *, m: SupportsIndex = 2, tolerance: Tolerance = DEFAULT_TOLERANCE) -> None:
-        """Check and store the settings, described under Attributes."""
         settle(self, m=check_integer("m", m, 0), tolerance=check_tolerance(tolerance))
 
     def fit(self, original: Series) -> FittedStatistic[TemplateMatches]:

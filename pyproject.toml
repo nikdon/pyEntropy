@@ -153,6 +153,8 @@ select = [
 ignore = [
   "D100", "D104",
   "D203", "D213",
+  # __init__ repeats the class docstring, which describes the parameters
+  "D107",
   "PLR2004"
 ]
 

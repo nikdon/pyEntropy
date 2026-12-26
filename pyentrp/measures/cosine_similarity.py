@@ -1,7 +1,4 @@
-"""Cosine similarity entropy, from the angles between templates.
-
-`cosine_similarity_entropy` is the measure.
-"""
+"""Cosine similarity entropy, from the angles between templates."""
 
 from __future__ import annotations
 

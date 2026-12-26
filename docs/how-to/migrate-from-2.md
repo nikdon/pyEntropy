@@ -24,12 +24,14 @@ Some results differ, mostly for degenerate input for which 2.x gave no meaningfu
 - `permutation_entropy`, `multiscale_permutation_entropy` and `weighted_permutation_entropy` raise `ValueError` for an
   order or delay below 1, a series without a complete window (2.x returned -0.0 or 0.0) and an order above 20. Order 1
   with `normalize=True` gives 0.0 (2.x raised `ZeroDivisionError`).
-- `weighted_permutation_entropy` compares integers exactly. Its weights and the default tolerance of `fuzzy_entropy` no
-  longer overflow or underflow for extreme amplitudes (2.x returned 0.0 or NaN).
+- `weighted_permutation_entropy` compares integers exactly. Its weights, the default tolerance of `fuzzy_entropy` and the
+  mapping of `dispersion_entropy` no longer overflow or underflow for extreme amplitudes (2.x returned 0.0 or NaN).
 - `shannon_entropy` raises `ValueError` for an empty series (2.x returned -0.0) and `TypeError` for a set or another
   object that is not a sequence. It counts all values of a multidimensional array and the characters of bytes.
 - `time_delay_embedding` and `util_pattern_space` raise `ValueError` for a dimension or delay below 1.
-- `util_granulate_time_series` raises `ValueError` for a series that is not one-dimensional.
+- `util_granulate_time_series` and `sample_entropy` raise `ValueError` for a series that is not one-dimensional.
+- `permutation_entropy` and `multiscale_permutation_entropy` take numbers only. 2.x also ordered strings.
+- Complex input raises `TypeError` in the permutation, dispersion and fuzzy entropies.
 
 ## Move to version 3 calls
 

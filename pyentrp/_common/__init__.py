@@ -2,6 +2,7 @@
 
 - ``validation.py``: checks of series and settings, warnings and `InsufficientDataError`.
 - ``signal.py``: windows, `time_delay_embedding` and scaling.
+- ``batch.py``: the rows of a batch, the arrays of results and views that protect the input.
 
 The underscore marks that you need not read this package to understand the library. Its two public names are also in
 ``pyentrp``, which is where to import them from.
