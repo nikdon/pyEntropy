@@ -1,14 +1,14 @@
-"""How often do similar templates repeat?
+"""Matching of templates within a tolerance.
 
-A template of a series matches another one if their distance is within the tolerance r. The statistics of template
-matches in `pyentrp.measures`, such as `TemplateMatching`, count these pairs with the tools of this package.
+A template is a window of m samples of a series. Two templates match when their Chebyshev distance is within the
+tolerance r. Statistics such as `TemplateMatching` in `pyentrp.measures` count the matching pairs.
 
 - ``tolerance.py``: `StandardDeviationTolerance` and the calibration of the tolerance on the original series.
-- ``search.py``: the search for matching pairs, and `entropy_rate`, the functional of a value of these statistics.
+- ``search.py``: the search for matching pairs, and `entropy_rate`, the functional of a value of a statistic of matches.
 
-Start with ``search.py``, at `match_blocks`. To build a statistic of matches, calibrate it with `fit_matching` of
-``tolerance.py`` and count with `count_matches` or `count_matches_per_template`.
-"""  # noqa: D400 - the question that the package answers
+Read `match_blocks` in ``search.py`` first. Build a statistic of matches with `fit_matching` from ``tolerance.py`` and
+with `count_matches` or `count_matches_per_template`.
+"""
 
 from .search import entropy_rate
 from .tolerance import StandardDeviationTolerance
