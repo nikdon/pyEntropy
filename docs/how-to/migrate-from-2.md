@@ -29,7 +29,8 @@ Some results differ, mostly for degenerate input for which 2.x gave no meaningfu
 - `shannon_entropy` raises `ValueError` for an empty series (2.x returned -0.0) and `TypeError` for a set or another
   object that is not a sequence. It counts all values of a multidimensional array and the characters of bytes.
 - `time_delay_embedding` and `util_pattern_space` raise `ValueError` for a dimension or delay below 1.
-- `util_granulate_time_series` and `sample_entropy` raise `ValueError` for a series that is not one-dimensional.
+- `sample_entropy` raises `ValueError` for a series that is not one-dimensional. `util_granulate_time_series` does the
+  same, except that it accepts a column.
 - `permutation_entropy` and `multiscale_permutation_entropy` take numbers only. 2.x also ordered strings.
 - Complex input raises `TypeError` in the permutation, dispersion and fuzzy entropies.
 - `dispersion_entropy` and `fuzzy_entropy` subtract large integers exactly, so their results differ from 2.x for

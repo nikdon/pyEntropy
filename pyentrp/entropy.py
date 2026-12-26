@@ -128,7 +128,7 @@ def util_pattern_space(time_series: ArrayLike, lag: int, dim: int) -> NDArray[np
 @_deprecated("pe.coarse_grain(x, scale=scale)")
 def util_granulate_time_series(time_series: ArrayLike, scale: int) -> NDArray[np.floating[Any]]:
     """Return the means of non-overlapping blocks, preserving the input floating-point dtype."""
-    return _coarse_means(_series(time_series), scale)
+    return _coarse_means(_series_or_column(time_series), scale)
 
 
 @_deprecated("pe.shannon_entropy(x)")
