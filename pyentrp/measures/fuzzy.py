@@ -58,7 +58,10 @@ def _representable(x: FloatArray, tolerance: float, m: int) -> tuple[FloatArray,
     exponent = math.frexp(float(np.max(np.abs(x))))[1]
     up = -math.frexp(tolerance)[1] if tolerance < np.finfo(float).tiny else 0
     shift = min(up, int(np.finfo(float).maxexp) - (m + 1).bit_length() - exponent)
-    return (np.ldexp(x, shift), math.ldexp(tolerance, shift)) if shift else (x, tolerance)
+    if not shift:
+        return x, tolerance
+    # scaling down must not round a tiny tolerance to 0
+    return np.ldexp(x, shift), max(math.ldexp(tolerance, shift), math.ulp(0.0))
 
 
 def compute_phi(cent_T: FloatArray | None, exponent: float, chunk_size: int = 32) -> float:

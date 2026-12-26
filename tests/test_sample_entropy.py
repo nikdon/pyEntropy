@@ -167,6 +167,7 @@ class TestSampleEntropyValidation(unittest.TestCase):
             x = np.random.default_rng(0).standard_normal(n)
             with self.subTest(n=n), np.errstate(over="raise"):
                 self.assertEqual(pe.sample_entropy(x * 4e307, m=1), pe.sample_entropy(x, m=1))
+                self.assertEqual(pe.approximate_entropy(x * 4e307, m=1), pe.approximate_entropy(x, m=1))
 
     def test_invalid_values(self):
         """Reject bad lengths, tolerances and non-finite data with ValueError."""

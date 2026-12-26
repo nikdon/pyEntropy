@@ -205,8 +205,7 @@ def banded_blocks(columns: list[FloatArray], tolerance: float, blocks: Bands, in
 
         # cur[r, c]: positions start + r and start + 1 + c match on every value compared so far
         for k, column in enumerate(columns):
-            with np.errstate(over="ignore"):  # a difference that overflows to inf is rightly no match
-                np.subtract(column[start:stop, None], column[None, start + 1 : end], out=diff)
+            np.subtract(column[start:stop, None], column[None, start + 1 : end], out=diff)
             np.abs(diff, out=diff)
             if k == 0:
                 compare(diff, tolerance, out=cur)
@@ -241,8 +240,7 @@ def dense_blocks(
 
         # B[r, c] is True when |x[start + r] - x[start + 1 + c]| is within the tolerance. Entry (r + t, c + t)
         # is then the match of the pair (start + r, start + 1 + c) at offset t inside the windows
-        with np.errstate(over="ignore"):  # a difference that overflows to inf is rightly no match
-            diff = np.subtract(x[start : end + length - 1, None], x[None, start + 1 :])
+        diff = np.subtract(x[start : end + length - 1, None], x[None, start + 1 :])
         np.abs(diff, out=diff)
         B = compare(diff, tolerance)
 
@@ -273,8 +271,11 @@ def count_matches(x: FloatArray, length: int, tolerance: float, inclusive: bool 
     """
     counts = np.zeros(length + 1)
     _, blocks = match_blocks(x, length, tolerance, inclusive)
-    for k, _rows, _cols, _matches, count in blocks:
-        counts[k] += count
+    # A difference that overflows to inf is rightly no match. The blocks are computed inside this loop, and setting the
+    # error state here costs less than setting it for each block.
+    with np.errstate(over="ignore"):
+        for k, _rows, _cols, _matches, count in blocks:
+            counts[k] += count
     return counts
 
 
@@ -291,9 +292,10 @@ def count_matches_per_template(x: FloatArray, length: int, tolerance: float, inc
     n_win = max(len(x) - length + 1, 0)
     counts = np.zeros((length, n_win), dtype=np.int64)
     order, blocks = match_blocks(x, length, tolerance, inclusive)
-    for k, rows, cols, matches, _count in blocks:
-        counts[k - 1, rows] += np.count_nonzero(matches, axis=1)
-        counts[k - 1, cols] += np.count_nonzero(matches, axis=0)
+    with np.errstate(over="ignore"):  # as in `count_matches`
+        for k, rows, cols, matches, _count in blocks:
+            counts[k - 1, rows] += np.count_nonzero(matches, axis=1)
+            counts[k - 1, cols] += np.count_nonzero(matches, axis=0)
     if order is not None:
         # positions refer to the sorted windows; put the counts back in window order
         unsorted = np.empty_like(counts)

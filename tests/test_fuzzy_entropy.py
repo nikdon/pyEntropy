@@ -156,6 +156,11 @@ class TestFuzzyExtremeAmplitudes(unittest.TestCase):
                 with self.subTest(m=m, scale=scale), np.errstate(over="raise", invalid="raise"):
                     self.assertAlmostEqual(pe.fuzzy_entropy(x * scale, m=m), expected, places=9)
 
+    def test_smallest_tolerance_on_large_values_gives_nan(self):
+        x = np.random.default_rng(0).standard_normal(100) * 4e307
+        with np.errstate(all="ignore"), self.assertWarnsRegex(RuntimeWarning, "vanished"):
+            self.assertTrue(math.isnan(pe.fuzzy_entropy(x, tolerance=math.ulp(0.0))))
+
     def test_nan_similarity_is_not_ok(self):
         matches = pe.FuzzyTemplateMatches(
             m=2, tolerance=1.0, exponent=2.0, n_samples=10, similarity_m=float("nan"), similarity_m1=0.5
