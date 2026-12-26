@@ -87,7 +87,8 @@ class TemplatewiseMatching:
         count_m = np.append(per_template[m - 1], 0) + 1
         # the last template of m values has no (m + 1)-th value, so it is not one of those templates
         last = x[n - m :]
-        hits = np.max(np.abs(sliding_window_view(x[: n - 1], m) - last), axis=1) <= tolerance
+        with np.errstate(over="ignore"):  # a difference that overflows to inf is rightly no match
+            hits = np.max(np.abs(sliding_window_view(x[: n - 1], m) - last), axis=1) <= tolerance
         count_m[: n - m] += hits
         count_m[n - m] += np.count_nonzero(hits)
         return TemplatewiseMatches(

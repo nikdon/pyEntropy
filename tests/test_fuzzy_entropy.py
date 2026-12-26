@@ -161,6 +161,19 @@ class TestFuzzyExtremeAmplitudes(unittest.TestCase):
         with np.errstate(all="ignore"), self.assertWarnsRegex(RuntimeWarning, "vanished"):
             self.assertTrue(math.isnan(pe.fuzzy_entropy(x, tolerance=math.ulp(0.0))))
 
+    def test_no_warning_for_distances_that_overflow(self):
+        """A distance of inf has a similarity of 0, so it needs no warning."""
+        x = np.random.default_rng(0).standard_normal(100)
+        for exponent in (1, 2, 3):
+            with self.subTest(exponent=exponent), np.errstate(over="raise"):
+                self.assertAlmostEqual(
+                    pe.fuzzy_entropy(x * 1e200, tolerance=1e200, exponent=exponent),
+                    pe.fuzzy_entropy(x, tolerance=1.0, exponent=exponent),
+                    places=9,
+                )
+                with self.assertWarnsRegex(RuntimeWarning, "vanished"):
+                    pe.fuzzy_entropy(x * 1e200, tolerance=1.0, exponent=exponent)
+
     def test_nan_similarity_is_not_ok(self):
         matches = pe.FuzzyTemplateMatches(
             m=2, tolerance=1.0, exponent=2.0, n_samples=10, similarity_m=float("nan"), similarity_m1=0.5

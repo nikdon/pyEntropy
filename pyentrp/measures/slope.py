@@ -40,7 +40,8 @@ class SlopeFrequency(StrEnum):
 
 def slope_symbols(x: FloatArray, gamma: float, delta: float) -> IntArray:
     """Map each difference of consecutive samples to one of -2, -1, 0, 1, 2 (stored as 0 .. 4)."""
-    d = np.diff(x)
+    with np.errstate(over="ignore"):  # a difference that overflows to inf is rightly beyond both thresholds
+        d = np.diff(x)
     # thresholds as in the paper: 0 for |d| <= delta, +-1 up to gamma inclusive, +-2 beyond
     symbols = np.full(len(d), 2, dtype=np.int64)
     symbols[d > delta] = 3

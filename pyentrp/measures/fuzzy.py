@@ -84,41 +84,43 @@ def compute_phi(cent_T: FloatArray | None, exponent: float, chunk_size: int = 32
     flat_dist = np.empty(chunk_size * (n_vec - 1))
     flat_tmp = np.empty(chunk_size * (n_vec - 1) if m_eff > 1 else 0)
 
-    for start in range(0, n_vec - 1, chunk_size):
-        end = min(start + chunk_size, n_vec - 1)
-        b_len = end - start
-        w_len = n_vec - start - 1
-        size = b_len * w_len
+    # a distance, or its power, that overflows to inf rightly gives a similarity of exp(-inf) = 0
+    with np.errstate(over="ignore"):
+        for start in range(0, n_vec - 1, chunk_size):
+            end = min(start + chunk_size, n_vec - 1)
+            b_len = end - start
+            w_len = n_vec - start - 1
+            size = b_len * w_len
 
-        dist_1d = flat_dist[:size]
-        dist = dist_1d.reshape(b_len, w_len)
-        np.subtract(cent_T[0, start:end, None], cent_T[0, start + 1 :], out=dist)
+            dist_1d = flat_dist[:size]
+            dist = dist_1d.reshape(b_len, w_len)
+            np.subtract(cent_T[0, start:end, None], cent_T[0, start + 1 :], out=dist)
 
-        if m_eff > 1:
-            # chebyshev distance: running maximum of the absolute coordinate differences
-            np.abs(dist_1d, out=dist_1d)
-            tmp_1d = flat_tmp[:size]
-            tmp = tmp_1d.reshape(b_len, w_len)
-            for k in range(1, m_eff):
-                np.subtract(cent_T[k, start:end, None], cent_T[k, start + 1 :], out=tmp)
-                np.abs(tmp_1d, out=tmp_1d)
-                np.maximum(dist_1d, tmp_1d, out=dist_1d)
-        elif exponent != 2:
-            np.abs(dist_1d, out=dist_1d)
+            if m_eff > 1:
+                # chebyshev distance: running maximum of the absolute coordinate differences
+                np.abs(dist_1d, out=dist_1d)
+                tmp_1d = flat_tmp[:size]
+                tmp = tmp_1d.reshape(b_len, w_len)
+                for k in range(1, m_eff):
+                    np.subtract(cent_T[k, start:end, None], cent_T[k, start + 1 :], out=tmp)
+                    np.abs(tmp_1d, out=tmp_1d)
+                    np.maximum(dist_1d, tmp_1d, out=dist_1d)
+            elif exponent != 2:
+                np.abs(dist_1d, out=dist_1d)
 
-        if exponent == 2:
-            np.square(dist_1d, out=dist_1d)
-        elif exponent != 1:
-            np.power(dist_1d, exponent, out=dist_1d)
+            if exponent == 2:
+                np.square(dist_1d, out=dist_1d)
+            elif exponent != 1:
+                np.power(dist_1d, exponent, out=dist_1d)
 
-        np.negative(dist_1d, out=dist_1d)
-        np.exp(dist_1d, out=dist_1d)
+            np.negative(dist_1d, out=dist_1d)
+            np.exp(dist_1d, out=dist_1d)
 
-        # zero out pairs (row, column) with column vector <= row vector (self- and double-counts)
-        if b_len > 1:
-            dist[:, : b_len - 1] *= triu_mask[:b_len, : b_len - 1]
+            # zero out pairs (row, column) with column vector <= row vector (self- and double-counts)
+            if b_len > 1:
+                dist[:, : b_len - 1] *= triu_mask[:b_len, : b_len - 1]
 
-        total += float(np.sum(dist_1d))
+            total += float(np.sum(dist_1d))
 
     return total / n_pairs
 
