@@ -233,7 +233,8 @@ class TestPackages(unittest.TestCase):
         cls.packages = {
             name: importlib.import_module(name)
             for name, path in cls.files.items()
-            if path.name == "__init__.py" and name != "pyentrp"
+            # compositions is a namespace of its own: its functions have the names of the named measures
+            if path.name == "__init__.py" and name not in ("pyentrp", "pyentrp.compositions")
         }
 
     def assert_no_import(self, importers, forbidden):
@@ -252,6 +253,13 @@ class TestPackages(unittest.TestCase):
 
         self.assertTrue(any(map(measure_file, self.files)))
         self.assert_no_import(measure_file, measure_file)
+
+    def test_compositions_do_not_import_each_other(self):
+        def family_file(module):
+            return inside(module, "compositions") and module != "pyentrp.compositions"
+
+        self.assertTrue(any(map(family_file, self.files)))
+        self.assert_no_import(family_file, family_file)
 
     def test_the_parts_of_measures_do_not_depend_on_them(self):
         self.assert_no_import(
@@ -273,6 +281,10 @@ class TestPackages(unittest.TestCase):
             lambda name: inside(name, "scales"),
         )
         self.assert_no_import(lambda module: module != "pyentrp", lambda name: inside(name, "entropy"))
+        self.assert_no_import(
+            lambda module: module != "pyentrp" and not inside(module, "compositions"),
+            lambda name: inside(name, "compositions"),
+        )
 
     def test_every_module_has_a_docstring(self):
         for module, path in self.files.items():

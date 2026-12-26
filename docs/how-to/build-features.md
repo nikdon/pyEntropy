@@ -24,7 +24,7 @@ import numpy as np
 import pyentrp as pe
 
 
-sampen = pe.Measure(pe.TemplateMatching(m=2), pe.entropy_rate)
+sampen = pe.compositions.sample_entropy(m=2)
 
 
 def features(window):

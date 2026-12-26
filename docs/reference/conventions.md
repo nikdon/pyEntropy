@@ -6,8 +6,10 @@ The rules on this page apply to every function.
 
 - Every scalar measure takes the series first and all other parameters by keyword, for example
   `pe.sample_entropy(x, m=2)`.
+- For one number from one series, call a named function. For several time scales or several results, take a measure
+  from `pyentrp.compositions`, which also holds measures without a named function. For your own parts, make a `Measure`.
 - Multiscale functions take the series first. Pass a measure and the scales, for example
-  `pe.multiscale(x, measure=pe.Measure(pe.TemplateMatching(m=2), pe.entropy_rate), scales=[1, 2, 4])`, or a function
+  `pe.multiscale(x, measure=pe.compositions.sample_entropy(m=2), scales=[1, 2, 4])`, or a function
   of a series with `func=`.
 - A statistic takes its settings by keyword and checks them when it is made.
 - `from pyentrp import entropy` keeps the API of 2.x and is deprecated, see

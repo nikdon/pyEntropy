@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import get_overloads, get_type_hints
 
 import pyentrp
+from pyentrp import compositions
 
 TESTS = Path(__file__).resolve().parent
 PROJECT = TESTS.parent
@@ -27,6 +28,10 @@ class TestTyping(unittest.TestCase):
                 for parameter in inspect.signature(variant).parameters:
                     if parameter not in ("self", "cls"):
                         self.assertIn(parameter, resolved)
+
+    def test_compositions_are_fully_annotated(self):
+        for name in compositions.__all__:
+            self.check_hints(name, getattr(compositions, name))
 
     def test_public_functions_are_fully_annotated(self):
         """Resolve annotations for functions, constructors, methods and properties."""

@@ -25,6 +25,7 @@ pyentrp/
   __init__.py          every public name                                  start: the module docstring
   measure.py           what is a measure made of?                         start: here, read it first
   measures/            what does each measure compute from one series?    start: permutation.py
+  compositions/        which parts make each established measure?         start: ordinal_patterns.py
   distributions/       how often does each outcome occur?                 start: distribution.py
   template_matching/   how often do similar templates repeat?             start: search.py, match_blocks
   scales/              how does it change across time scales?             start: procedures.py
@@ -83,6 +84,7 @@ one value for each scale or node
 An arrow means "imports". The list shows the imports of the current code.
 
 ```text
+compositions/        --> measures/, distributions/, template_matching/, measure.py, _common/
 scales/              --> measure.py, _common/
 measures/            --> distributions/, template_matching/, measure.py, _common/
 template_matching/   --> measure.py, _common/
@@ -102,6 +104,7 @@ __init__.py          --> the packages above and measure.py, not typing.py or ent
   `template_matching/`.
 - `distributions/`, `template_matching/` and `measure.py` do not import `measures/` or `scales/`.
 - `distributions/` and `template_matching/` do not import each other.
+- The files in `compositions/` do not import each other. Outside it, only `pyentrp/__init__.py` imports it.
 - Only `scales/`, `pyentrp/__init__.py` and `typing.py` import `scales/`. Only `pyentrp/__init__.py` may import `entropy.py`.
 
 ## Key decisions
@@ -123,7 +126,8 @@ formulas. Each value therefore has an `entropy_rate` method, and {func}`~pyentrp
 `entropy_rate`.
 
 **Named functions are shortcuts.** {func}`~pyentrp.sample_entropy` gives the same number as
-`Measure(TemplateMatching(), entropy_rate)`. A few measures, such as {func}`~pyentrp.range_entropy`, have no reusable
+`Measure(TemplateMatching(), entropy_rate)`, which `compositions.sample_entropy()` returns. A test compares the two
+for every entry of `compositions/`. A few measures, such as {func}`~pyentrp.range_entropy`, have no reusable
 statistic and are plain functions.
 
 **What the underscore of `_common` means.** You need not read this package to understand the library. It holds input

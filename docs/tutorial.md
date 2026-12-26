@@ -129,14 +129,12 @@ the measure of the result. It repeats the procedure for each requested scale k. 
 itself.
 
 A multiscale function takes a **measure**. It has a statistic, which is a function of a series, and a functional of its
-value. {class}`~pyentrp.OrdinalPatterns` computes the distribution of the ordinal patterns, and
-{func}`~pyentrp.shannon` computes its entropy. Together they give the permutation entropy of the first example, and
-`partial` passes `normalize=True` to `shannon`. The example applies the measure to the two signals with noise:
+value. {mod}`pyentrp.compositions` holds the established measures. Its permutation entropy counts the ordinal patterns
+and takes the Shannon entropy of the counts, as in the first example. The example applies it to the two signals with
+noise:
 
 ```{testcode}
-from functools import partial
-
-permen = pe.Measure(pe.OrdinalPatterns(order=3), partial(pe.shannon, normalize=True))
+permen = pe.compositions.permutation_entropy(order=3, normalize=True)
 for name in ["sine and noise", "white noise"]:
     x = signals[name]
     values = pe.multiscale(x, measure=permen, scales=range(1, 7))

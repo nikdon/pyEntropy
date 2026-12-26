@@ -31,7 +31,7 @@ def one_over_f(n, rng):
     return np.fft.irfft(amplitude * np.exp(2j * np.pi * rng.random(len(freq))), n=n)
 
 
-sampen = pe.Measure(pe.TemplateMatching(m=2), pe.entropy_rate)
+sampen = pe.compositions.sample_entropy(m=2)
 white_curves, pink_curves = [], []
 for seed in range(10):
     rng = np.random.default_rng(seed)
@@ -163,7 +163,7 @@ pairs = np.arange(512)
 slow = np.sin(2 * np.pi * pairs / 64) + 0.1 * rng.standard_normal(512)
 fast = 0.5 * np.sin(2 * np.pi * pairs / 5.3)
 
-close = pe.Measure(pe.TemplateMatching(m=2, tolerance=0.1), pe.entropy_rate)
+close = pe.compositions.sample_entropy(m=2, tolerance=0.1)
 for name, fast_part in [("regular", fast), ("shuffled", rng.permutation(fast))]:
     x = np.empty(1024)
     x[0::2], x[1::2] = slow + fast_part, slow - fast_part

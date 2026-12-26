@@ -2,7 +2,7 @@
 
 Each named measure takes a series and keyword parameters and returns one number. It is the shortcut for one series. For
 a profile over scales, a batch or your own pooling, use the measure in the table with `measure=`, or pass the
-function with `func=`. [Composition](../explanation/composition.md) explains the parts, and
+function with `func=`. {mod}`pyentrp.compositions` holds these measures under the names of their functions. [Composition](../explanation/composition.md) explains the parts, and
 [Conventions](conventions.md) lists the common rules. In these measures, `pe` is `pyentrp` and
 `partial` is `functools.partial`.
 
@@ -52,6 +52,18 @@ The principle is explained in [Frequencies and components](../explanation/freque
 | Spectral entropy | {func}`~pyentrp.spectral_entropy` | bits, or 0-1 | `Measure(PowerSpectrum(), shannon)` (not refined) | [Inouye et al. (1991)](https://doi.org/10.1016/0013-4694(91)90138-T) |
 | SVD entropy | {func}`~pyentrp.svd_entropy` | bits, or 0-1 | `Measure(SingularSpectrum(), shannon)` (not refined) | [Roberts et al. (1999)](https://doi.org/10.1007/BF02513272) |
 | Wavelet entropy | {func}`~pyentrp.wavelet_entropy` | bits, or 0-1 | `Measure(WaveletEnergy(), shannon)` (not refined) | [Rosso et al. (2001)](https://doi.org/10.1016/S0165-0270(00)00356-3) |
+
+## Compositions without a named function
+
+These measures exist in {mod}`pyentrp.compositions` only. Call one with a series, or pass it with `measure=`.
+
+| Measure | Composition | Unit | `measure=` | Paper |
+|---|---|---|---|---|
+| Rényi permutation entropy | {func}`~pyentrp.compositions.renyi_permutation_entropy` | bits, or 0-1 | `Measure(OrdinalPatterns(), renyi)` (all) | [Liang et al. (2015)](https://doi.org/10.3389/fncom.2015.00016) |
+| Tsallis permutation entropy | {func}`~pyentrp.compositions.tsallis_permutation_entropy` | no unit, or 0-1 | `Measure(OrdinalPatterns(), tsallis)` (all) | [Zunino et al. (2008)](https://doi.org/10.1016/j.physa.2008.07.004) |
+| Rényi wavelet entropy | {func}`~pyentrp.compositions.renyi_wavelet_entropy` | bits, or 0-1 | `Measure(WaveletEnergy(), renyi)` (not refined) | [Rosso et al. (2006)](https://doi.org/10.1016/j.jneumeth.2005.10.009) |
+| Tsallis wavelet entropy | {func}`~pyentrp.compositions.tsallis_wavelet_entropy` | no unit, or 0-1 | `Measure(WaveletEnergy(), tsallis)` (not refined) | [Rosso et al. (2003)](https://doi.org/10.1016/S0378-4371(02)01529-7) |
+| Complexity-entropy causality plane | {func}`~pyentrp.compositions.complexity_entropy_causality_plane` | two numbers, 0-1 | `Measure(OrdinalPatterns(), {...})` (all) | [Rosso et al. (2007)](https://doi.org/10.1103/PhysRevLett.99.154102) |
 
 ## Values
 

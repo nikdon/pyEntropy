@@ -99,3 +99,7 @@ a: float = grouped(x)  # error
 b: float = pe.multiscale(x, measure=single, scales=grid)  # error
 c: NDArray[np.float64] = pe.multiscale(x, measure=grouped, scales=grid)  # error
 d: NDArray[np.float64] = pe.multiscale(x, measure=single, scales=grid, diagnostics=True)  # error
+
+# a composition takes the settings of the measure, not a series
+pe.compositions.permutation_entropy(x)  # error
+pe.compositions.sample_entropy(order=3)  # error

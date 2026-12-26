@@ -36,7 +36,7 @@ it first.
 
 You may import any name without an underscore, from any package. How stable a name is depends on where it is listed:
 
-- **Stable:** the names of `pyentrp`, and the [building blocks](reference/functions.md#building-blocks). Renaming one
+- **Stable:** the names of `pyentrp` and of `pyentrp.compositions`, and the [building blocks](reference/functions.md#building-blocks). Renaming one
   breaks the code of users, so it needs a deprecation first. Choose such a name with care.
 - **May change in a minor release:** every other name without an underscore, such as the kernels in the files of
   `measures/`. The changelog mentions the change. If many people need such a name, make it a building block.
@@ -84,6 +84,9 @@ scale. The [worked example](#worked-example) shows the steps.
 - **File:** `pyentrp/measures/<name>.py`, or the file of a closely related measure. The docstring has the paper and an
   example, which the unit tests run.
 - **Exports:** `pyentrp/measures/__init__.py` and `pyentrp/__init__.py`.
+- **Composition:** a measure with a statistic of its own gets a function of the same name in the file of its family
+  in `pyentrp/compositions/`, with the same settings. A variant from the literature that needs no new code, such as Rényi permutation entropy,
+  gets only that function. Add its name to `__all__` of the package and to [Functions and classes](reference/functions.md).
 - **Required:** `OPTIONS`, with keyword values for a call. It puts the name in the group of named measures.
 - **Required in special cases:** `REQUIRED` for a parameter without a default, and `NOT_ZERO_FOR_CONSTANT` if a constant
   series does not give 0.

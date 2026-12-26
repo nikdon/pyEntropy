@@ -193,7 +193,7 @@ def _traverse(
 def _require_measure(measure: Measure[S, R]) -> Measure[S, R]:
     if not isinstance(measure, Measure):
         raise TypeError(
-            "measure= takes a Measure, such as Measure(OrdinalPatterns(), shannon). "
+            "measure= takes a Measure, such as compositions.permutation_entropy(). "
             "Pass a function of a series as func=."
         )
     return measure

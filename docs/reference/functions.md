@@ -21,6 +21,40 @@ This module says what a measure is made of.
    DerivedSeries
 ```
 
+## Compositions: `compositions/`
+
+This package holds established measures as `Measure` objects. Import it with `from pyentrp import compositions`.
+
+```{eval-rst}
+.. automodule:: pyentrp.compositions
+   :no-members:
+
+.. currentmodule:: pyentrp.compositions
+.. autosummary::
+   :toctree: generated
+   :nosignatures:
+
+   amplitude_aware_permutation_entropy
+   approximate_entropy
+   complexity_entropy_causality_plane
+   dispersion_entropy
+   distribution_entropy
+   fuzzy_entropy
+   permutation_entropy
+   renyi_permutation_entropy
+   renyi_wavelet_entropy
+   reverse_dispersion_entropy
+   sample_entropy
+   slope_entropy
+   spectral_entropy
+   statistical_complexity
+   svd_entropy
+   tsallis_permutation_entropy
+   tsallis_wavelet_entropy
+   wavelet_entropy
+   weighted_permutation_entropy
+```
+
 ## Measures: `measures/`
 
 This package says what each measure computes from one series.

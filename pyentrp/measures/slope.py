@@ -79,6 +79,24 @@ class SlopePatterns:
         return pattern_distribution(codes, None, 5 ** (self.m - 1), ("slope", self.m, self.gamma, self.delta))
 
 
+def slope_pattern_entropy(patterns: Distribution, *, frequency: SlopeFrequency = "windows") -> float:
+    """Return the functional of slope entropy in bits, -sum p log2 p over the pattern frequencies p.
+
+    "windows" divides each pattern count by the number of windows, which is the Shannon entropy. "patterns" divides by
+    the number of distinct patterns, as in the original algorithm, see `slope_entropy`.
+
+    """
+    check_choice("frequency", frequency, get_args(SlopeFrequency))
+    if frequency == "windows":
+        return shannon(patterns)
+    # The counts divided by the number of distinct patterns do not sum to 1, so this is no entropy of a distribution.
+    counts, _ = observations(patterns)
+    counts = counts[counts > 0]
+    p = counts / len(counts)
+    # subtracting from 0 gives +0.0 where a negation gives -0.0
+    return float(0.0 - np.dot(p, np.log2(p)))
+
+
 def slope_entropy(
     time_series: ArrayLike,
     *,
@@ -142,12 +160,4 @@ def slope_entropy(
     """
     statistic = SlopePatterns(m=m, gamma=gamma, delta=delta)
     check_choice("frequency", frequency, get_args(SlopeFrequency))
-    patterns = compute_statistic(time_series, statistic)
-    if frequency == "windows":
-        return shannon(patterns)
-    # The counts divided by the number of distinct patterns do not sum to 1, so this is no entropy of a distribution.
-    counts, _ = observations(patterns)
-    counts = counts[counts > 0]
-    p = counts / len(counts)
-    # subtracting from 0 gives +0.0 where a negation gives -0.0
-    return float(0.0 - np.dot(p, np.log2(p)))
+    return slope_pattern_entropy(compute_statistic(time_series, statistic), frequency=frequency)

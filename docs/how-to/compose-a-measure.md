@@ -5,7 +5,14 @@ and a **functional** turns the value of the statistic into a number. You compose
 yourself.
 
 Compose a measure to apply a different formula to the same patterns, to get several results at once or to analyze
-several time scales. If a named function already gives your number for one series, call that function.
+several time scales.
+
+Which to use:
+
+- One number from one series: a named function, such as `pe.sample_entropy(x)`.
+- Several time scales or several results: a measure from `pe.compositions`, such as `pe.compositions.sample_entropy()`.
+- A measure without a named function: `pe.compositions`, such as `pe.compositions.renyi_permutation_entropy()(x)`.
+- Your own parts: `pe.Measure(statistic, functional)`.
 
 The examples use white noise:
 
@@ -115,40 +122,44 @@ every statistic of the library. Choose the functional from the row of your stati
 The statistics in the first two rows give a {class}`~pyentrp.Distribution`. The statistics in the last row give the
 results of comparing templates, which are short windows of the series.
 
-## Find the parts of a named function
+## Start from a composition
 
-With default settings, each measure below returns the same number as the named function next to it. Copy a line, then
-change one part:
+{mod}`pyentrp.compositions` holds established measures as ready `Measure` objects. Each function takes the settings of
+the measure and returns it:
 
 ```{testcode}
-same_as = {
-    pe.permutation_entropy: pe.Measure(pe.OrdinalPatterns(), pe.shannon),
-    pe.weighted_permutation_entropy: pe.Measure(pe.OrdinalPatterns(order=2, weights=pe.VarianceWeights()), pe.shannon),
-    pe.amplitude_aware_permutation_entropy: pe.Measure(pe.OrdinalPatterns(weights=pe.AmplitudeWeights()), pe.shannon),
-    pe.statistical_complexity: pe.Measure(pe.OrdinalPatterns(), pe.jensen_shannon_complexity),
-    pe.dispersion_entropy: pe.Measure(pe.DispersionPatterns(), pe.shannon),
-    pe.reverse_dispersion_entropy: pe.Measure(pe.DispersionPatterns(), pe.disequilibrium),
-    pe.slope_entropy: pe.Measure(pe.SlopePatterns(), pe.shannon),
-    pe.spectral_entropy: pe.Measure(pe.PowerSpectrum(), pe.shannon),
-    pe.svd_entropy: pe.Measure(pe.SingularSpectrum(), pe.shannon),
-    pe.wavelet_entropy: pe.Measure(pe.WaveletEnergy(), pe.shannon),
-    pe.distribution_entropy: pe.Measure(pe.DistanceHistogram(), partial(pe.shannon, normalize=True)),
-    pe.sample_entropy: pe.Measure(pe.TemplateMatching(), pe.entropy_rate),
-    pe.fuzzy_entropy: pe.Measure(pe.FuzzyTemplateMatching(), pe.entropy_rate),
-    pe.approximate_entropy: pe.Measure(pe.TemplatewiseMatching(), pe.entropy_rate),
-}
-print(all(np.isclose(function(x), measure(x)) for function, measure in same_as.items()))
+measure = pe.compositions.renyi_permutation_entropy(order=4, q=2)
+print(round(measure(x), 4))
+print(pe.multiscale(x, measure=measure, scales=range(1, 4)).round(4))
 ```
 
 ```{testoutput}
-True
+4.5584
+[4.5584 4.5282 4.4612]
 ```
+
+A composition has the same two parts as any measure. Take its statistic, and pair it with another functional:
+
+```{testcode}
+weighted = pe.compositions.weighted_permutation_entropy(order=3)
+print(weighted.statistic)
+changed = pe.Measure(weighted.statistic, partial(pe.renyi, q=2))
+print(round(weighted(x), 4), round(changed(x), 4))
+```
+
+```{testoutput}
+OrdinalPatterns(order=3, delay=1, weights=VarianceWeights())
+2.5666 2.5489
+```
+
+The [table of measures](../reference/index.md) lists the two parts of every entry in its `measure=` column.
 
 Six named functions have no separate statistic: {func}`~pyentrp.shannon_entropy`, {func}`~pyentrp.bubble_entropy`,
 {func}`~pyentrp.corrected_conditional_entropy`, {func}`~pyentrp.cosine_similarity_entropy`,
-{func}`~pyentrp.lempel_ziv_complexity` and {func}`~pyentrp.range_entropy`. Call them directly. For several time scales,
-pass the function as `func=` to `multiscale`, `composite_multiscale` or `hierarchical`. Fill in a required setting with
-`partial`, as in `func=partial(pe.bubble_entropy, m=3)`. `refined_composite_multiscale` does not take `func=`.
+{func}`~pyentrp.lempel_ziv_complexity` and {func}`~pyentrp.range_entropy`. They have no composition. For several time
+scales, pass the function as `func=` to `multiscale`, `composite_multiscale` or `hierarchical`. Fill in a required
+setting with `partial`, as in `func=partial(pe.bubble_entropy, m=3)`. `refined_composite_multiscale` does not take
+`func=`.
 
 ## Get several results at once
 
@@ -225,6 +236,6 @@ it. A type checker such as pyright reports some of these mismatches earlier, suc
 | `This estimator needs observation counts, not weights.` | The distribution holds weights, not counts. Choose a functional from the second row of the table above. |
 | `statistic must be a function of a series or an object with a fit method.` | You passed the class. Write `pe.OrdinalPatterns()`, with parentheses. |
 | `functional must be a function of the value of the statistic, or a dict of such functions.` | You called the functional. Write `pe.shannon`, without parentheses. |
-| `measure= takes a Measure` | You passed a function as `measure=`. Pass it as `func=`. |
+| `measure= takes a Measure` | You passed a function as `measure=`. Use the entry of the same name in `pe.compositions`, or pass the function as `func=`. |
 
 [Composition](../explanation/composition.md) explains the design in more detail.

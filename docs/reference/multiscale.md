@@ -16,7 +16,7 @@ Pass a nonempty, ordered sequence of distinct positive integers with `scales=`. 
 example, `scales=[1, 2, 4, 8]` evaluates four scales. {func}`~pyentrp.hierarchical` uses `depth` and returns
 `2 ** depth - 1` values in breadth-first order.
 
-Specify either `measure=` with a measure, such as `pe.Measure(pe.TemplateMatching(m=2), pe.entropy_rate)`, or `func=`
+Specify either `measure=` with a measure, such as `pe.compositions.sample_entropy()`, or `func=`
 with a function of a series. {func}`~pyentrp.refined_composite_multiscale` takes only `measure=`. It pools the values of
 the statistic with its usual function, or with `pool=`, a function that takes a list of values and returns one. A
 statistic without a usual function raises `TypeError` if `pool=` is missing. The [measure catalogue](index.md)
@@ -117,7 +117,7 @@ import numpy as np
 import pyentrp as pe
 
 x = np.round(0.1 * np.random.default_rng(0).standard_normal(1000), 1)
-permen = pe.Measure(pe.OrdinalPatterns(order=3), pe.shannon)
+permen = pe.compositions.permutation_entropy(order=3)
 print(pe.multiscale(x, measure=permen, scales=range(1, 6)).round(3))
 print(pe.multiscale(np.round(10 * x), measure=permen, scales=range(1, 6)).round(3))
 ```

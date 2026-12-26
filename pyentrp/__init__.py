@@ -5,6 +5,7 @@ Import functions and classes from ``pyentrp``, type aliases from ``pyentrp.typin
 
 - ``measure.py``: `Measure`, which computes a statistic of a series and turns the result into a number. Read it first.
 - ``measures/``: entropy and complexity measures of one series.
+- ``compositions/``: the same measures as `Measure` objects, for multiscale procedures.
 - ``distributions/``: distributions and functions of a distribution.
 - ``template_matching/``: the search for similar windows of a series.
 - ``scales/``: measures across time scales.
@@ -13,6 +14,7 @@ Import functions and classes from ``pyentrp``, type aliases from ``pyentrp.typin
 - ``_common/``: helpers that check input and process signals.
 """
 
+from . import compositions as compositions
 from ._common import InsufficientDataError, time_delay_embedding
 from .distributions import (
     Distribution,

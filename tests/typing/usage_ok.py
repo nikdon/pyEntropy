@@ -125,3 +125,8 @@ coarse: NDArray[np.float64] = pe.coarse_grain(x, scale=2, method="variance")
 embedded: NDArray[np.float64] = pe.time_delay_embedding(x, m=3, delay=np.int64(2)).copy()
 
 relative = pe.sample_entropy([1.0, 2.0, 3.0, 4.0], tolerance=pe.StandardDeviationTolerance(0.1))
+
+# a composition carries the same types as the measure it stands for
+assert_type(pe.compositions.permutation_entropy(order=4), pe.Measure[pe.Distribution, float])
+assert_type(pe.compositions.sample_entropy(m=1), pe.Measure[pe.TemplateMatches, float])
+assert_type(pe.compositions.complexity_entropy_causality_plane(), pe.Measure[pe.Distribution, dict[str, float]])

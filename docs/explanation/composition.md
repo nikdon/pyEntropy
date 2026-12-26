@@ -14,6 +14,41 @@ decorators or registries to learn. [Compose a measure](../how-to/compose-a-measu
 [Use your own function](../how-to/use-your-own-function.md) shows how to add your own
 parts. [Architecture](architecture.md) shows where each part is in the code.
 
+## Why two parts
+
+One number from one series needs no composition: call `pe.sample_entropy(x)`. The two parts matter in an analysis of
+several time scales, and when you want several results from one series.
+
+**Settings from the original series.** A procedure derives shorter series and applies a measure to each. A measure, such
+as one from {mod}`pyentrp.compositions`, computes the tolerance once, from the original series. A named function
+computes it again from each shorter series, so the two give different curves:
+
+```{testcode}
+import numpy as np
+import pyentrp as pe
+
+x = np.random.default_rng(42).standard_normal(1000)
+print(pe.multiscale(x, measure=pe.compositions.sample_entropy(), scales=range(1, 6)).round(2))
+print(pe.multiscale(x, func=pe.sample_entropy, scales=range(1, 6)).round(2))
+```
+
+```{testoutput}
+[2.2  1.97 1.6  1.65 1.5 ]
+[2.2  2.27 2.09 2.13 2.55]
+```
+
+**Several results from one computation.** The complexity-entropy causality plane needs the entropy and the complexity
+of the same patterns. One measure returns both, and the patterns are counted once:
+
+```{testcode}
+plane = pe.compositions.complexity_entropy_causality_plane(order=4)
+print({name: round(value, 4) for name, value in plane(x).items()})
+```
+
+```{testoutput}
+{'H': 0.9971, 'C': 0.0037}
+```
+
 ## The terms
 
 | Term | Meaning |
@@ -44,7 +79,8 @@ print(round(measure(x), 4), round(pe.permutation_entropy(x, order=4, normalize=T
 ```
 
 A named function, such as {func}`~pyentrp.permutation_entropy`, is the shortcut for one series. It is the same
-calculation. A measure is what you pass to a procedure, which needs the two parts apart.
+calculation. A measure is what you pass to a procedure, which needs the two parts apart. {mod}`pyentrp.compositions`
+holds the established measures in this form, under the names of the literature.
 
 The value of the statistic is useful on its own. It keeps what the estimate rests on, such as the counts.
 {func}`~pyentrp.compute_statistic` returns it:

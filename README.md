@@ -64,7 +64,18 @@ A lower value indicates a more regular signal. Every measure takes the series fi
 
 ## Composition
 
-A named function is the shortcut for one series. A **measure** has two parts that you can choose yourself:
+A named function is the shortcut for one series. For several time scales or several results, take the measure from
+`pe.compositions`. A multiscale function then fixes settings such as the tolerance on the original series:
+
+```python
+print(pe.multiscale(noise, measure=pe.compositions.sample_entropy(), scales=range(1, 6)).round(3))
+```
+
+```text
+[2.202 1.965 1.602 1.655 1.502]
+```
+
+A **measure** has two parts, and you can choose them yourself:
 
 ```text
 series --statistic--> value --functional--> number        measure = pe.Measure(statistic, functional)
@@ -86,16 +97,13 @@ print({name: round(value, 3) for name, value in features(noise).items()})
 {'H': 0.997, 'C': 0.004}
 ```
 
-A multiscale function takes a measure with `measure=`, or any function of a series that returns a number with `func=`:
+A multiscale function also takes any function of a series that returns a number, with `func=`:
 
 ```python
-sampen = pe.Measure(pe.TemplateMatching(m=2), pe.entropy_rate)
-print(pe.multiscale(noise, measure=sampen, scales=range(1, 6)).round(3))
 print(pe.multiscale(noise, func=np.std, scales=range(1, 6)).round(3))
 ```
 
 ```text
-[2.202 1.965 1.602 1.655 1.502]
 [0.989 0.749 0.592 0.528 0.462]
 ```
 
