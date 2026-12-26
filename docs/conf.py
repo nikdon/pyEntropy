@@ -15,11 +15,16 @@ extensions = [
     "sphinx.ext.doctest",
     "sphinx.ext.napoleon",
     "matplotlib.sphinxext.plot_directive",
+    "sphinxcontrib.mermaid",
 ]
 templates_path = ["_templates"]
 exclude_patterns = ["_build"]
 myst_enable_extensions = ["dollarmath"]
 myst_heading_anchors = 3
+# A ```mermaid block is a diagram on the site and on GitHub.
+myst_fence_as_directive = ["mermaid"]
+# A diagram takes the height that it needs, not the 500 pixels of the default.
+mermaid_height = "auto"
 
 # `name` in a docstring links to the function of that name, if there is one.
 default_role = "py:obj"

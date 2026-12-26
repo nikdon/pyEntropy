@@ -71,6 +71,7 @@ furo = ">=2025.12.19"
 matplotlib = "^3.11"
 myst-parser = "^5.0"
 sphinx = ">=8.2,<10"
+sphinxcontrib-mermaid = "^2.1.1"
 
 
 [tool.commitizen]

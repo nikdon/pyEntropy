@@ -61,6 +61,7 @@ how-to/choose-a-measure
 how-to/choose-parameters
 how-to/handle-missing-values
 how-to/build-features
+how-to/compose-a-measure
 how-to/use-your-own-function
 how-to/correct-for-few-observations
 how-to/migrate-from-2

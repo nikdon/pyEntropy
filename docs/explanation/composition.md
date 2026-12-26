@@ -10,7 +10,8 @@ series --statistic--> value --functional--> number          measure = pe.Measure
 ```
 
 Everything else is combined with plain Python: functions, dicts, arguments and objects. There are no operators,
-decorators or registries to learn. [Use your own function](../how-to/use-your-own-function.md) shows how to add your own
+decorators or registries to learn. [Compose a measure](../how-to/compose-a-measure.md) takes you through the steps.
+[Use your own function](../how-to/use-your-own-function.md) shows how to add your own
 parts. [Architecture](architecture.md) shows where each part is in the code.
 
 ## The terms
