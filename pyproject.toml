@@ -60,8 +60,8 @@ codecov = "^2.1.13"
 commitizen = ">=4.19.0,<5.0.0"
 coverage = {version = "^7.10.7", extras = ["toml"]}
 pre-commit = ">=3.3.2,<5.0.0"
-ruff = ">=0.17.2,<0.17.3"
-pyrefly = "1.4.0"
+ruff = ">=0.17.8,<0.17.9"
+pyrefly = "1.5.3"
 
 [tool.poetry.group.docs]
 optional = true
