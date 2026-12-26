@@ -145,8 +145,6 @@ questions.
   and transfer entropy.
 - [AntroPy](https://raphaelvallat.com/antropy/) for fractal dimensions, and [nolds](https://github.com/CSchoel/nolds)
   for Lyapunov and Hurst exponents.
-- [ComplexityMeasures.jl](https://juliadynamics.github.io/ComplexityMeasures.jl/stable/) in Julia, for many more
-  estimators of probabilities and information measures.
 
 A function of these Python packages that returns one number also works with `func=`.
 

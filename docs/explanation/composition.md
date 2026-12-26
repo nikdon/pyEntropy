@@ -175,16 +175,3 @@ directly on each derived series.
 The statistics of the library are frozen. They compare by value, print with their settings and can be pickled. A measure
 can be pickled if its functions can, which allows sending it to another process. Functions defined at module level can.
 A lambda or a local function cannot.
-
-## Relation to ComplexityMeasures.jl
-
-[ComplexityMeasures.jl](https://juliadynamics.github.io/ComplexityMeasures.jl/stable/) is a Julia library that separates
-outcome spaces, probability estimators and information measures. pyentrp uses the same separation: a statistic gives
-the outcomes and their counts or weights, {func}`~pyentrp.additive_smoothing` and {func}`~pyentrp.james_stein` estimate
-probabilities, and an information measure is a functional of the distribution. In pyentrp these parts are ordinary
-functions and objects, so a new one needs no base class of the library. pyentrp also states how the values of a
-statistic on several series are pooled, fixes settings on the original series explicitly, and keeps the counts, weights
-or matches behind each result.
-
-ComplexityMeasures.jl has many more outcome spaces, probability estimators and information measures. Use it if you work
-in Julia and need them.
