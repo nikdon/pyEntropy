@@ -1,14 +1,14 @@
-"""How does it change across time scales?
+"""Measures across time scales.
 
-A procedure derives new series from a series, such as the means of blocks of samples, and applies a measure to them.
-It knows no particular measure.
+A procedure derives new series from a series, such as means of blocks of samples, and applies a measure to them.
 
-- ``decomposition.py``: the derived series: `coarse_grain`, its offsets and the hierarchical decomposition.
+- ``decomposition.py``: `coarse_grain`, its offsets and the hierarchical decomposition, which derive the series.
 - ``procedures.py``: `multiscale`, `composite_multiscale`, `refined_composite_multiscale` and `hierarchical`.
-- ``result.py``: `MultiscaleResult`, the values of a procedure with the value of the statistic behind each of them.
+- ``result.py``: `MultiscaleResult`, the values of a procedure, with the value of the statistic and the status for each.
 
-Start with ``procedures.py``. A new way to derive series is a new function like `scale_grid` in ``decomposition.py``.
-"""  # noqa: D400 - the question that the package answers
+Read ``procedures.py`` first. To add a way of deriving series, write a function that returns a
+`Grid`, like `tree_grid`. Then write a procedure that uses it, like `hierarchical`.
+"""
 
 from .decomposition import coarse_grain
 from .procedures import composite_multiscale, hierarchical, multiscale, refined_composite_multiscale
