@@ -69,6 +69,12 @@ def _series(time_series: ArrayLike) -> NDArray[Any]:
     return x
 
 
+def _series_or_column(time_series: ArrayLike) -> NDArray[Any]:
+    """Return `_series`, also for a column such as ``df[["x"]]``, which 2.x coarse-grained as one series."""
+    x = np.asarray(time_series)
+    return _series(x.reshape(-1) if x.ndim > 1 and set(x.shape[1:]) == {1} else x)
+
+
 def _tolerance(time_series: ArrayLike, tolerance: float | None) -> float:
     """Apply the 2.x default tolerance."""
     return float(0.1 * np.std(np.asarray(time_series))) if tolerance is None else tolerance
@@ -153,7 +159,7 @@ def multiscale_entropy(
     The tolerance defaults to 0.1 * std of the series, and `maxscale` to its length.
     """
     radius = _tolerance(time_series, tolerance)
-    x = _series(time_series)
+    x = _series_or_column(time_series)
     scales = _scales(len(x) if maxscale is None else maxscale)
     return np.array([_coarse_sample_entropy(x, scale, sample_length, radius) for scale in scales], dtype=float)
 
@@ -170,7 +176,7 @@ def permutation_entropy(time_series: ArrayLike, order: int = 3, delay: int = 1, 
 )
 def multiscale_permutation_entropy(time_series: ArrayLike, m: int, delay: int, scale: int) -> NDArray[np.float64]:
     """Return the permutation entropy of order `m` of the coarse-grained series at the scales 1 to `scale`."""
-    x = _series(time_series)
+    x = _series_or_column(time_series)
     return np.array(
         [pe.permutation_entropy(_coarse_means(x, k), order=m, delay=delay) for k in _scales(scale)],
         dtype=float,
@@ -194,7 +200,7 @@ def composite_multiscale_entropy(
     The tolerance defaults to 0.1 * std of the series.
     """
     radius = _tolerance(time_series, tolerance)
-    x = _series(time_series)
+    x = _series_or_column(time_series)
     return np.array(
         [
             sum(_coarse_sample_entropy(x[shift:], k, sample_length, radius) / k for shift in range(k))

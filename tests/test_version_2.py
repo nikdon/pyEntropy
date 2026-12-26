@@ -127,6 +127,24 @@ class TestResults(unittest.TestCase):
         self.assertEqual(quietly(ent.multiscale_entropy, x, 1, 2**-24, 2)[1], 0.0)
         self.assertEqual(quietly(ent.composite_multiscale_entropy, x, 1, 2, 2**-24)[1], 0.0)
 
+    def test_multiscale_functions_take_a_column(self):
+        """Read an (n, 1) column as one series, as 2.3.0 did."""
+        calls = (
+            lambda x: quietly(ent.multiscale_entropy, x, 2, maxscale=3),
+            lambda x: quietly(ent.composite_multiscale_entropy, x, 2, 3),
+            lambda x: quietly(ent.multiscale_permutation_entropy, x, 3, 1, 3),
+        )
+        noise = np.random.default_rng(7).standard_normal(120)
+        integers = np.random.default_rng(7).integers(0, 6, 120)
+        for series in (noise, noise.astype(np.float32), integers):
+            column = series[:, None]
+            for call in calls:
+                for given in (column, column.tolist(), column[:, None]):
+                    np.testing.assert_array_equal(call(given), call(series))
+        for call in calls:
+            self.assertRaises(ValueError, call, noise.reshape(60, 2))
+            self.assertRaises(ValueError, call, noise[None, :])
+
     def test_rcmse(self):
         entropies = quietly(ent.rcmse, SINE, sample_length=3, scale=3)
         self.assert_close(entropies, [0.33085424, 0.19237189, 0.90078655])
