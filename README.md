@@ -4,18 +4,28 @@
 [![Python](https://img.shields.io/pypi/pyversions/pyentrp)](https://pypi.org/project/pyentrp/)
 [![CI](https://github.com/nikdon/pyEntropy/actions/workflows/python-package.yml/badge.svg?branch=master)](https://github.com/nikdon/pyEntropy/actions/workflows/python-package.yml)
 [![PyPI downloads](https://img.shields.io/pypi/dm/pyentrp)](https://pypistats.org/packages/pyentrp)
+[![Docs](https://github.com/nikdon/pyEntropy/actions/workflows/docs.yml/badge.svg?branch=master)](https://nikdon.github.io/pyEntropy/)
 [![License](https://img.shields.io/github/license/nikdon/pyEntropy)](https://github.com/nikdon/pyEntropy/blob/master/LICENSE)
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.17727789.svg)](https://doi.org/10.5281/zenodo.17727789)
 
-**pyEntropy** (PyPI and import name: `pyentrp`) computes **sample entropy**, **permutation entropy**,
-**multiscale entropy** (MSE, CMSE, RCMSE), **fuzzy entropy**, **dispersion entropy** and **Shannon entropy** of
-one-dimensional time series. Typical uses are EEG/ECG and heart-rate variability, vibration and condition
-monitoring, and finance.
+**pyEntropy** (PyPI and import name: `pyentrp`) is a Python package of twenty entropy and complexity measures for time
+series. Most measures quantify how regular or irregular a series is. They include **sample**, **approximate**,
+**fuzzy**, **permutation**, **dispersion** and **spectral** entropy. Four multiscale functions apply these measures, or
+your own, at several time scales. Typical applications are EEG, ECG and heart-rate variability, vibration and condition monitoring,
+and finance.
 
-- **One dependency: NumPy.**
-- **Fast.** See ([timings](#performance)).
-- **Tested.** See the [test suite](#tests) for known values, edge cases and mathematical equivalences.
-- **Documented.** Each function lists its parameters, units and the paper it implements.
+**[Read the documentation](https://nikdon.github.io/pyEntropy/)**
+
+- **Verified.** The results agree with EntropyHub, NeuroKit2, antropy, ordpy and PyWavelets within 1e-12 wherever the
+  definitions match. The documentation [lists the differences in
+  definition](https://nikdon.github.io/pyEntropy/reference/agreement.html).
+- **Fast.** Vectorized NumPy code computes most measures. On long series, sample entropy sorts the templates and skips
+  pairs that are too far apart to match ([timings](https://nikdon.github.io/pyEntropy/reference/performance.html)).
+- **Small.** NumPy is the only runtime dependency.
+- **Composable.** A measure is a statistic of a series and a functional of its value. Replace either part with your own.
+- **Traceable.** A multiscale function can return the value of the statistic and the number of samples behind each
+  result.
+- **Typed.** Type checkers report misspelled and mistyped parameters before the code runs.
 
 ## Install
 
@@ -23,13 +33,16 @@ monitoring, and finance.
 pip install pyentrp
 ```
 
-Python 3.10+ and NumPy 1.26+.
+pyentrp requires Python 3.11 or later and NumPy 1.26 or later. Python 3.14 requires NumPy 2.3.2 or later, and Python
+3.15 requires NumPy 2.5.2 or later.
+Upgrading from 2.x? `from pyentrp import entropy` still works and is deprecated. See the
+[migration guide](https://nikdon.github.io/pyEntropy/how-to/migrate-from-2.html).
 
 ## Quick start
 
 ```python
 import numpy as np
-from pyentrp import entropy as ent
+import pyentrp as pe
 
 rng = np.random.default_rng(42)
 t = np.arange(1000)
@@ -37,9 +50,8 @@ noise = rng.standard_normal(1000)
 sine = np.sin(2 * np.pi * t / 50)
 
 for name, x in [("white noise", noise), ("sine wave", sine)]:
-    r = 0.2 * np.std(x)  # tolerance, in signal units
-    sampen = ent.sample_entropy(x, sample_length=3, tolerance=r)[-1]  # m = 2
-    permen = ent.permutation_entropy(x, order=3, normalize=True)
+    sampen = pe.sample_entropy(x, m=2)  # tolerance: 0.2 * np.std(x)
+    permen = pe.permutation_entropy(x, order=3, normalize=True)
     print(f"{name:12s} SampEn={sampen:.3f}  PermEn={permen:.3f}")
 ```
 
@@ -48,99 +60,145 @@ white noise  SampEn=2.202  PermEn=0.998
 sine wave    SampEn=0.248  PermEn=0.491
 ```
 
-Lower values mean a more regular signal. Multiscale entropy returns one value per scale:
+A lower value indicates a more regular signal. Every measure takes the series first and all other parameters by keyword.
+
+## Composition
+
+A named function is the shortcut for one series. For several time scales or several results, take the measure from
+`pe.compositions`. A multiscale function then fixes settings such as the tolerance on the original series:
 
 ```python
-mse = ent.multiscale_entropy(noise, sample_length=3, tolerance=0.2 * np.std(noise), maxscale=5)
-for scale, value in enumerate(mse, start=1):
-    print(f"scale {scale}: {value:.3f}")
+print(pe.multiscale(noise, measure=pe.compositions.sample_entropy(), scales=range(1, 6)).round(3))
 ```
 
 ```text
-scale 1: 2.202
-scale 2: 1.965
-scale 3: 1.602
-scale 4: 1.655
-scale 5: 1.502
+[2.202 1.965 1.602 1.655 1.502]
 ```
 
-## Supported measures
+A **measure** has two parts, and you can choose them yourself:
 
-| Measure | Function | Unit | Reference |
-|---|---|---|---|
-| Shannon entropy | `shannon_entropy` | bits | [Shannon (1948)](https://doi.org/10.1002/j.1538-7305.1948.tb01338.x) |
-| Sample entropy | `sample_entropy` | nats | [Richman & Moorman (2000)](https://doi.org/10.1152/ajpheart.2000.278.6.H2039) |
-| Multiscale entropy (MSE) | `multiscale_entropy` | nats | [Costa et al. (2002)](https://doi.org/10.1103/PhysRevLett.89.068102) |
-| Composite MSE (CMSE) | `composite_multiscale_entropy` | nats | [Wu et al. (2013)](https://doi.org/10.3390/e15031069) |
-| Refined composite MSE (RCMSE) | `rcmse` (alias `refined_composite_multiscale_entropy`) | nats | [Wu et al. (2014)](https://doi.org/10.1016/j.physleta.2014.03.034) |
-| Permutation entropy | `permutation_entropy` | bits, or 0-1 with `normalize=True` | [Bandt & Pompe (2002)](https://doi.org/10.1103/PhysRevLett.88.174102) |
-| Multiscale permutation entropy | `multiscale_permutation_entropy` | bits | [Morabito et al. (2012)](https://doi.org/10.3390/e14071186) |
-| Weighted permutation entropy | `weighted_permutation_entropy` | bits, or 0-1 with `normalize=True` | [Fadlallah et al. (2013)](https://doi.org/10.1103/PhysRevE.87.022911) |
-| Fuzzy entropy | `fuzzy_entropy` | nats | [Chen et al. (2007)](https://doi.org/10.1109/TNSRE.2007.897025) |
-| Dispersion entropy | `dispersion_entropy` | bits, or 0-1 with `normalize=True` | [Rostaghi & Azami (2016)](https://doi.org/10.1109/LSP.2016.2542881) |
-
-## Parameters
-
-- For sample entropy and its multiscale variants, `sample_length` equals m + 1.
-  `sample_entropy(x, 3)` returns SampEn for m = 0, 1, 2, so `[-1]` is m = 2.
-  For `fuzzy_entropy`, `sample_length` is the embedding dimension m directly.
-- `tolerance` is absolute, in the units of your signal. Default: `0.1 * std(x)` for sample, multiscale and refined
-  composite entropy; `0.2 * std(x)` for fuzzy entropy. For the common r = 0.2 SD pass `tolerance=0.2 * np.std(x)`.
-- Fuzzy entropy uses the membership function `exp(-(d / r)**n)` [Chen et al. (2007)](https://doi.org/10.1109/TNSRE.2007.897025).
-- Ties in permutation entropy are ranked by position (stable ordering).
-
-## Performance
-
-pyentrp 2.3.0, Python 3.13.18, NumPy 2.2.6, Apple M4 Pro. White noise, best of up to 3 timeit repeats (calls over 2s are timed once), each benchmark in its own single-threaded process.
-
-| Function | N = 1,000 | N = 10,000 | N = 100,000 |
-|---|---|---|---|
-| `shannon_entropy (10 quantile bins)` | 10 µs | 40 µs | 319 µs |
-| `permutation_entropy (order 3)` | 8 µs | 32 µs | 256 µs |
-| `permutation_entropy (order 6)` | 21 µs | 79 µs | 639 µs |
-| `weighted_permutation_entropy (order 3)` | 12 µs | 53 µs | 441 µs |
-| `multiscale_permutation_entropy (m=3, 5 scales)` | 52 µs | 172 µs | 1.3 ms |
-| `dispersion_entropy (c=6, m=3)` | 24 µs | 83 µs | 1.3 ms |
-| `sample_entropy (m=2)` | 656 µs | 43.3 ms | 2.9 s |
-| `multiscale_entropy (m=2, 5 scales)` | 1.2 ms | 67.8 ms | 4.3 s |
-| `composite_multiscale_entropy (m=2, scale 5)` | 2.1 ms | 111.2 ms | 6.7 s |
-| `rcmse (m=2, scale 5)` | 2.1 ms | 111.8 ms | 6.9 s |
-| `fuzzy_entropy (m=2)` | 4.2 ms | 351.4 ms | 29.8 s |
-
-## Tests
-
-Run the test suite from the repository root:
-
-```bash
-python -m unittest discover
+```text
+series --statistic--> value --functional--> number        measure = pe.Measure(statistic, functional)
 ```
 
-The tests cover known values and input validation, constant, sinusoidal and noisy signals, mathematical equivalences,
-and brute-force or manually counted reference cases for template matching, RCMSE, fuzzy entropy and dispersion entropy.
+A **statistic** is a function of a series, such as the distribution of its ordinal patterns. A **functional** turns the
+value of the statistic into a number. A dict of functionals gives several results from one value, and
+`functools.partial` sets their options. The examples use `noise` from the quick start.
+
+```python
+from functools import partial
+
+ordinal = pe.OrdinalPatterns(order=4)
+features = pe.Measure(ordinal, {"H": partial(pe.shannon, normalize=True), "C": pe.jensen_shannon_complexity})
+print({name: round(value, 3) for name, value in features(noise).items()})
+```
+
+```text
+{'H': 0.997, 'C': 0.004}
+```
+
+A multiscale function also takes any function of a series that returns a number, with `func=`:
+
+```python
+print(pe.multiscale(noise, func=np.std, scales=range(1, 6)).round(3))
+```
+
+```text
+[0.989 0.749 0.592 0.528 0.462]
+```
+
+The statistic can be your own function too. Refined composite analysis combines the values of the statistic on several
+coarse-grained series, and `pool=` says how:
+
+```python
+def turning_points(x):
+    up = np.diff(x) > 0
+    return np.array([np.count_nonzero(up[1:] != up[:-1]), len(up) - 1])
+
+
+def share(counts):
+    return counts[0] / counts[1]
+
+
+turns = pe.Measure(turning_points, share)
+print(pe.refined_composite_multiscale(noise, measure=turns, scales=range(1, 6), pool=sum).round(3))
+```
+
+```text
+[0.66  0.669 0.638 0.671 0.688]
+```
+
+[Composition](https://nikdon.github.io/pyEntropy/explanation/composition.html) explains the model, including calibration
+on the original series. [Use your own function](https://nikdon.github.io/pyEntropy/how-to/use-your-own-function.html)
+has complete examples.
+
+## Three measures to start with
+
+| Function | What it quantifies |
+|---|---|
+| `sample_entropy(x)` | how often similar segments are still similar one sample later |
+| `permutation_entropy(x, normalize=True)` | how evenly the rank orders of neighboring samples are distributed |
+| `spectral_entropy(x, normalize=True)` | how evenly the power is distributed over the frequencies |
+
+[Choose a measure](https://nikdon.github.io/pyEntropy/how-to/choose-a-measure.html) relates measures to research
+questions.
+
+## When to use another package
+
+- [EntropyHub](https://www.entropyhub.xyz/) for MATLAB or Julia, entropies of images, or entropies of several series
+  jointly.
+- [NeuroKit2](https://neuropsychology.github.io/NeuroKit/) for a complete workflow for physiological signals.
+- [ordpy](https://ordpy.readthedocs.io/) for a wide range of ordinal methods.
+- [infomeasure](https://infomeasure.readthedocs.io/) for information theory between series, such as mutual information
+  and transfer entropy.
+- [AntroPy](https://raphaelvallat.com/antropy/) for fractal dimensions, and [nolds](https://github.com/CSchoel/nolds)
+  for Lyapunov and Hurst exponents.
+
+A function of these Python packages that returns one number also works with `func=`.
+
+## Documentation
+
+- [Tutorial](https://nikdon.github.io/pyEntropy/tutorial.html): a first entropy analysis, in about 15 minutes
+- How-to guides: [choose the parameters](https://nikdon.github.io/pyEntropy/how-to/choose-parameters.html),
+  [handle short series and NaN](https://nikdon.github.io/pyEntropy/how-to/handle-missing-values.html),
+  [build features for a model](https://nikdon.github.io/pyEntropy/how-to/build-features.html),
+  [correct for few observations](https://nikdon.github.io/pyEntropy/how-to/correct-for-few-observations.html),
+  [migrate from 2.x](https://nikdon.github.io/pyEntropy/how-to/migrate-from-2.html)
+- [Explanation](https://nikdon.github.io/pyEntropy/explanation/index.html): what the measures quantify and how they
+  relate to each other
+- [Reference](https://nikdon.github.io/pyEntropy/reference/index.html): every measure with its paper, and
+  every function
 
 ## Citing
 
-If pyentrp contributes to your research, please cite it. GitHub's "Cite this repository" button reads
-[`CITATION.cff`](CITATION.cff), or use:
+If pyentrp contributes to your research, please cite it. The "Cite this repository" button on GitHub exports the entry
+in [`CITATION.cff`](https://github.com/nikdon/pyEntropy/blob/master/CITATION.cff). The BibTeX entry is:
 
 ```bibtex
 @software{pyentrp,
-  author  = {Donets, Nikolay},
-  title   = {pyEntropy (pyentrp): entropy measures for time series in Python},
-  version = {2.3.0},
-  year    = {2026},
-  doi     = {10.5281/zenodo.17727789},
-  url     = {https://github.com/nikdon/pyEntropy}
+  author = {Donets, Nikolay},
+  title  = {pyEntropy (pyentrp): entropy measures for time series in Python},
+  doi    = {10.5281/zenodo.17727789},
+  url    = {https://github.com/nikdon/pyEntropy}
 }
 ```
 
-Please also cite the original paper of each measure you use (links in the table above).
+Please also cite the original paper of each measure that you use. The
+[reference](https://nikdon.github.io/pyEntropy/reference/index.html) links every paper.
+
+## Acknowledgements
+
+Raphael Vallat sped up permutation entropy and added base-2 logarithms and normalization (2018).
+Samuel Dotson contributed weighted permutation entropy (2021).
 
 ## Contributing
 
-Bug reports, fixes and new measures are welcome: open an [issue](https://github.com/nikdon/pyEntropy/issues) or a
-pull request.
+Bug reports, fixes and new measures are welcome. Please open an [issue](https://github.com/nikdon/pyEntropy/issues) or a
+pull request. In `pyentrp/`, each package answers one question, as the tree on the
+[architecture page](https://nikdon.github.io/pyEntropy/explanation/architecture.html) shows.
+[Contributing](https://nikdon.github.io/pyEntropy/contributing.html) describes the setup and the steps to add a
+measure.
 
 ## License
 
-Apache-2.0. See [LICENSE](LICENSE).
+Apache-2.0. See [LICENSE](https://github.com/nikdon/pyEntropy/blob/master/LICENSE).

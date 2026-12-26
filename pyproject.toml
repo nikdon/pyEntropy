@@ -4,18 +4,55 @@ description = "A Python library for computing entropy measures for time series a
 authors = [
   { name = "Nikolay Donets", email = "nd@donets.org" }
 ]
-license = "apache-2.0"
-readme = "README.md"
-packages = [
-  {"include" = "pyentrp"}
+maintainers = [
+  { name = "Nikolay Donets", email = "nd@donets.org" }
 ]
+license = "Apache-2.0"
+readme = "README.md"
+keywords = [
+  "entropy",
+  "time series",
+  "complexity",
+  "sample entropy",
+  "permutation entropy",
+  "fuzzy entropy",
+  "dispersion entropy",
+  "multiscale entropy",
+  "composite multiscale entropy",
+  "refined composite multiscale entropy",
+]
+dynamic = ["version", "dependencies", "requires-python", "classifiers"]
+
+[project.urls]
+Homepage = "https://github.com/nikdon/pyEntropy"
+Documentation = "https://nikdon.github.io/pyEntropy/"
+Repository = "https://github.com/nikdon/pyEntropy"
+Issues = "https://github.com/nikdon/pyEntropy/issues"
+Changelog = "https://github.com/nikdon/pyEntropy/blob/master/CHANGELOG.md"
 
 [tool.poetry]
-version = "2.3.0"
+version = "3.0.0.dev0"
+packages = [
+  { include = "pyentrp" }
+]
+# Python version classifiers are added from the python dependency below
+classifiers = [
+  "Development Status :: 5 - Production/Stable",
+  "Intended Audience :: Science/Research",
+  "Operating System :: OS Independent",
+  "Topic :: Scientific/Engineering :: Bio-Informatics",
+  "Topic :: Scientific/Engineering :: Information Analysis",
+  "Topic :: Scientific/Engineering :: Mathematics",
+  "Typing :: Typed",
+]
 
 [tool.poetry.dependencies]
-python = ">=3.10,<4.0"
-numpy = ">=1.26,<3.0"
+python = ">=3.11,<4.0"
+numpy = [
+  { version = ">=1.26,<3.0", python = "<3.14" },
+  { version = ">=2.3.2,<3.0", python = ">=3.14,<3.15" },
+  { version = ">=2.5.2,<3.0", python = ">=3.15" },
+]
 
 
 [tool.poetry.group.dev.dependencies]
@@ -23,7 +60,18 @@ codecov = "^2.1.13"
 commitizen = ">=4.19.0,<5.0.0"
 coverage = {version = "^7.10.7", extras = ["toml"]}
 pre-commit = ">=3.3.2,<5.0.0"
-ruff = ">=0.17.2,<0.17.3"
+ruff = ">=0.17.8,<0.17.9"
+pyright = { version = "1.1.414", extras = ["nodejs"] }
+
+[tool.poetry.group.docs]
+optional = true
+
+[tool.poetry.group.docs.dependencies]
+furo = ">=2025.12.19"
+matplotlib = "^3.11"
+myst-parser = "^5.0"
+sphinx = ">=8.2,<10"
+sphinxcontrib-mermaid = "^2.1.1"
 
 
 [tool.commitizen]
@@ -33,12 +81,21 @@ version_type = "pep440"
 version_provider = "poetry"
 update_changelog_on_bump = true
 version_files = [
-    "setup.py:version"
+    "CITATION.cff:^version"
 ]
 
 [build-system]
 requires = ["poetry-core"]
 build-backend = "poetry.core.masonry.api"
+
+[tool.pyright]
+include = ["pyentrp"]
+# no pythonVersion: the stubs of NumPy 2.5 need Python 3.12 syntax. CI runs pyright on every supported version
+typeCheckingMode = "strict"
+# the package calls its own private names across modules
+reportPrivateUsage = false
+# public functions check their arguments at run time, for callers that do not use a type checker
+reportUnnecessaryIsInstance = false
 
 [tool.coverage.report]
 show_missing = true
@@ -46,7 +103,7 @@ fail_under = 90
 
 [tool.ruff]
 line-length = 120
-target-version = "py310"
+target-version = "py311"
 fix = true
 
 [tool.ruff.lint]
@@ -82,6 +139,8 @@ select = [
   "TCH",
   # comprehensions
   "C4",
+  # pyupgrade
+  "UP",
   # pygrep-hooks
   "PGH",
   # Ruff-specific rules
@@ -90,14 +149,19 @@ select = [
   "NPY",
   # pydocstyle
   "D",
+  # flake8-bandit: no assert, because python -O removes it
+  "S101",
 ]
 ignore = [
   "D100", "D104",
   "D203", "D213",
+  # __init__ repeats the class docstring, which describes the parameters
+  "D107",
   "PLR2004"
 ]
 
 [tool.ruff.lint.pylint]
+max-args = 10
 max-positional-args = 6
 
 [tool.ruff.lint.per-file-ignores]

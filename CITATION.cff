@@ -6,7 +6,7 @@ authors:
   - family-names: "Donets"
     given-names: "Nikolay"
     orcid: "https://orcid.org/0009-0008-2912-6615"
-version: 2.3.0
+version: 3.0.0.dev0
 license: Apache-2.0
 repository-code: "https://github.com/nikdon/pyEntropy"
 url: "https://pypi.org/project/pyentrp/"
