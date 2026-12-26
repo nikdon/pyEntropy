@@ -12,8 +12,55 @@ import numpy as np
 from numpy.typing import ArrayLike  # noqa: TC002 - runtime annotation
 
 from pyentrp._common.signal import rescale_signal, window_length
-from pyentrp._common.validation import check_fraction, check_integer, check_length, validate_series
+from pyentrp._common.validation import FloatArray, check_fraction, check_integer, check_length, validate_series
 from pyentrp.template_matching.search import CHUNK_ROWS, LATER
+
+
+def _similar_pairs(units: FloatArray, tolerance: float) -> int:
+    """Count valid pairs, using chord lengths when the cosine alone cannot decide."""
+    rounding = (len(units) + 8) * math.ulp(1.0)
+    threshold = math.cos(math.pi * tolerance)
+    lower, upper = threshold - rounding, threshold + rounding
+    antipodal = tolerance > 0.5
+    angle = math.pi * min(tolerance, 1 - tolerance)
+    # Taking sin(angle / 2) can lose precision if the angle is subnormal.
+    chord_limit = angle if angle < 1e-8 else 2 * math.sin(angle / 2)
+    match_limit = chord_limit * (1 - rounding if antipodal else 1 + rounding)
+    sign = -1 if antipodal else 1
+    # The contraction may sum the products in a different order. Use its result only
+    # when every dot in the block is far enough from the cutoff for that to be immaterial.
+    margin = 5 * rounding
+    guard_lower, guard_upper = threshold - margin, threshold + margin
+    use_contraction = 1 < len(units) <= 64 and abs(threshold) < 1 - margin
+    packed = np.ascontiguousarray(units) if use_contraction else units
+    similar = 0
+    n_valid = units.shape[1]
+    for start in range(0, n_valid - 1, CHUNK_ROWS):
+        stop = min(start + CHUNK_ROWS, n_valid - 1)
+        rows = stop - start
+        dot = np.einsum("ir,ic->rc", packed[:, start:stop], packed[:, start + 1 :]) if use_contraction else None
+        if dot is not None and not np.any((dot >= guard_lower) & (dot <= guard_upper)):
+            hit = dot >= lower
+        else:
+            use_contraction = False
+            dot = np.zeros((rows, n_valid - start - 1))
+            for u in units:
+                dot += np.outer(u[start:stop], u[start + 1 :])
+            hit = dot >= lower
+            borderline = dot <= upper
+            borderline &= hit
+            borderline[:, :rows] &= LATER[:rows, :rows]
+            if borderline.any():
+                i, j = np.nonzero(borderline)
+                # Close to 0 compare ||u-v||. Close to pi compare ||u+v|| against the complementary angle.
+                left, right = start + i, start + 1 + j
+                chord = np.zeros(i.size)
+                for u in units:
+                    np.hypot(chord, u[left] - sign * u[right], out=chord)
+                hit[i, j] = chord >= match_limit if antipodal else chord <= match_limit
+        hit[:, :rows] &= LATER[:rows, :rows]
+        similar += np.count_nonzero(hit)
+    return similar
 
 
 def cosine_similarity_entropy(
@@ -85,25 +132,9 @@ def cosine_similarity_entropy(
     # templates of zero norm have no angle: they match nothing but still count among the pairs
     peaks = np.max(np.abs(coords), axis=0)
     valid = peaks > 0
-    # unit vectors: angle <= r  <=>  cos = u . v >= cos(pi r)
     units = coords[:, valid] / peaks[valid]
     units /= np.sqrt(np.einsum("ij,ij->j", units, units))
-    # Allow for the rounding of the unit vectors, their products and the threshold itself, so that pairs
-    # whose angle equals the tolerance match. Opposite vectors never do, because the tolerance is below 1.
-    rounding = (m + 8) * math.ulp(1.0)
-    threshold = max(math.cos(math.pi * tolerance) - rounding, rounding - 1.0)
-    similar = 0
-    n_valid = units.shape[1]
-    for start in range(0, n_valid - 1, CHUNK_ROWS):
-        stop = min(start + CHUNK_ROWS, n_valid - 1)
-        rows = stop - start
-        dot = np.zeros((rows, n_valid - start - 1))
-        for u in units:
-            dot += np.outer(u[start:stop], u[start + 1 :])
-        hit = dot >= threshold
-        hit[:, :rows] &= LATER[:rows, :rows]
-        similar += np.count_nonzero(hit)
-
+    similar = _similar_pairs(units, tolerance)
     b = similar / (n_win * (n_win - 1) / 2)
     if b <= 0.0 or b >= 1.0:
         return 0.0

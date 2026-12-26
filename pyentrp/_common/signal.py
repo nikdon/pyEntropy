@@ -13,7 +13,17 @@ import numpy as np
 from numpy.lib.stride_tricks import sliding_window_view
 from numpy.typing import ArrayLike, NDArray  # noqa: TC002
 
-from pyentrp._common.validation import FloatArray, check_integer
+from pyentrp._common.validation import FloatArray, Series, check_integer
+
+
+def as_float_without_integer_offset(x: Series) -> FloatArray:
+    """Convert to float64, removing a common integer offset from each row before rounding."""
+    if x.size and x.dtype.kind in "iu":
+        low, high = x.min(axis=-1, keepdims=True), x.max(axis=-1, keepdims=True)
+        # The value nearest zero in the range keeps the difference within the original integer dtype.
+        offset = np.clip(np.zeros_like(low), low, high)
+        x = x - offset
+    return x.astype(float, copy=False)
 
 
 def rescale_signal(x: FloatArray, *, headroom: int | None = None) -> FloatArray:

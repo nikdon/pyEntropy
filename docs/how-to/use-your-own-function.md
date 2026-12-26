@@ -32,9 +32,11 @@ print(pe.multiscale(x, func=partial(np.percentile, q=90), scales=range(1, 5)).ro
 ```
 
 The first two lines are the standard deviation at scales 1 to 5 and at the 7 nodes of a hierarchical tree of depth 3.
-The third line is the 90th percentile at scales 1 to 4. A function passed with `func=` receives its own writable copy
-of each series as an array of floats. {func}`~pyentrp.refined_composite_multiscale` has no `func=`, because it combines
-values of a statistic. Pass it a measure and, for your own statistic, a [pooling function](#pool-values).
+The third line is the 90th percentile at scales 1 to 4. A function passed with `func=` receives a writable copy of
+each derived series with its dtype preserved. At scale 1, integer inputs stay integers. For arithmetic that needs
+floating point, convert inside the callback, for example with `func=lambda s: np.ptp(s.astype(float))`.
+{func}`~pyentrp.refined_composite_multiscale` combines values of a statistic. Pass it a measure and, for your own
+statistic, a [pooling function](#pool-values).
 
 A function passed with `func=` sees only the derived series. Its defaults that depend on the data are computed again for
 each series. For sample entropy, the default tolerance is then 0.2 standard deviations of that series, whereas a
@@ -90,8 +92,8 @@ axis is added last. Pass options to your own function with `functools.partial`.
 
 ## Use your own statistic
 
-A statistic can be any function of a series. The functional receives its value. The function gets its own float copy of
-each series.
+A statistic can be any function of a series. The functional receives its value. The function gets a writable copy of
+each series with its dtype preserved.
 
 ```{testcode}
 def turning_points(s):

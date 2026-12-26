@@ -13,8 +13,9 @@ from typing import Literal, SupportsFloat, TypeVar, get_args
 
 import numpy as np
 
+from pyentrp._common.signal import as_float_without_integer_offset
 from pyentrp._common.validation import FloatArray, Series, check_choice, settle
-from pyentrp.measure import DerivedSeries, FittedStatistic
+from pyentrp.measure import DerivedSeries, FittedStatistic, Kind
 
 S = TypeVar("S")
 
@@ -104,7 +105,7 @@ def _radius_rule(tolerance: float | StandardDeviationTolerance, original: Series
     if isinstance(tolerance, StandardDeviationTolerance):
         if tolerance.reference == "derived":
             return tolerance._radius
-        radius = tolerance._radius(original.astype(float, copy=False))
+        radius = tolerance._radius(as_float_without_integer_offset(original))
     else:
         radius = tolerance
     return lambda _: radius
@@ -125,15 +126,18 @@ def fit_matching(
 
     """
     radius_of = _radius_rule(tolerance, original)
+    relative_to_original = isinstance(tolerance, StandardDeviationTolerance) and tolerance.reference == "original"
 
-    def compute_derived(derived: DerivedSeries) -> S:
+    def check_kind(kind: Kind) -> None:
         # A variance has the squared unit of the series, so a tolerance from the series itself has no meaning.
-        relative = isinstance(tolerance, StandardDeviationTolerance) and tolerance.reference == "original"
-        if derived.kind == "variance" and relative:
+        if kind == "variance" and relative_to_original:
             raise ValueError(
                 "Variance scaling requires an absolute tolerance or StandardDeviationTolerance(reference='derived')."
             )
-        x = derived.series.astype(float, copy=False)
+
+    def compute_derived(derived: DerivedSeries) -> S:
+        check_kind(derived.kind)
+        x = as_float_without_integer_offset(derived.series)
         return compute(x, radius_of(x))
 
-    return FittedStatistic(compute_derived, min_length, pool)
+    return FittedStatistic(compute_derived, min_length, pool, check_kind=check_kind)

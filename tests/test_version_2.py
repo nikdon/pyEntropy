@@ -118,6 +118,15 @@ class TestResults(unittest.TestCase):
         entropies = quietly(ent.composite_multiscale_entropy, SINE, sample_length=3, scale=3)
         self.assert_close(entropies, [0.33085424, 0.19283124, 0.94056984])
 
+    def test_float32_multiscale_keeps_legacy_rounding(self):
+        x = np.array([1, 1, 1, 1 + 2**-23, 1, 1], dtype=np.float32)
+        blocks = quietly(ent.util_granulate_time_series, x, 2)
+        self.assertEqual(blocks.dtype, x.dtype)
+        np.testing.assert_array_equal(blocks, [1, 1, 1])
+        self.assertEqual(quietly(ent.multiscale_permutation_entropy, x, 2, 1, 2)[1], 0.0)
+        self.assertEqual(quietly(ent.multiscale_entropy, x, 1, 2**-24, 2)[1], 0.0)
+        self.assertEqual(quietly(ent.composite_multiscale_entropy, x, 1, 2, 2**-24)[1], 0.0)
+
     def test_rcmse(self):
         entropies = quietly(ent.rcmse, SINE, sample_length=3, scale=3)
         self.assert_close(entropies, [0.33085424, 0.19237189, 0.90078655])

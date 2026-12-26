@@ -13,11 +13,11 @@ import numpy as np
 from numpy.lib.stride_tricks import sliding_window_view
 from numpy.typing import ArrayLike  # noqa: TC002 - runtime annotation
 
-from pyentrp._common.signal import rescale_signal
+from pyentrp._common.signal import as_float_without_integer_offset, rescale_signal
 from pyentrp._common.validation import FloatArray, InsufficientDataError, Series, check_choice, check_integer, settle
 from pyentrp.distributions.distribution import Distribution
 from pyentrp.distributions.information import shannon
-from pyentrp.measure import DerivedSeries, FittedStatistic, compute_statistic
+from pyentrp.measure import DerivedSeries, FittedStatistic, Kind, compute_statistic
 
 SpectrumMethod = Literal["periodogram", "welch"]
 
@@ -33,6 +33,8 @@ def one_sided_power(segments: FloatArray, window: FloatArray) -> FloatArray:
     # Averaging identical floats can round away from their common value or overflow.
     centered[np.all(segments == segments[:, :1], axis=1)] = 0.0
     centered = rescale_signal(centered)
+    # Remove the baseline before taking the mean, so rounding the mean cannot leave a large DC component.
+    centered -= centered[:, :1]
     centered -= centered.mean(axis=1, keepdims=True)
     power = np.abs(np.fft.rfft(centered * window, axis=1)) ** 2
     # every frequency but 0 (and the Nyquist frequency for even n) stands for its negative twin too
@@ -44,8 +46,8 @@ def one_sided_power(segments: FloatArray, window: FloatArray) -> FloatArray:
 class PowerSpectrum:
     """The power at each frequency of a series, or at those inside a band.
 
-    The outcomes are the frequencies, so series of different lengths have different outcomes and there is no rule to
-    pool their spectra.
+    The outcomes label the frequencies in the units of `fs`. If adjacent frequencies cannot be represented
+    distinctly in float64, the distribution uses implicit bin indices. The statistic has no default pool.
 
     Attributes
     ----------
@@ -90,17 +92,20 @@ class PowerSpectrum:
     def fit(self, original: Series) -> FittedStatistic[Distribution]:
         """Return the fitted statistic of power spectra. There is nothing to calibrate."""
         # two samples are the shortest series with a frequency other than 0
-        return FittedStatistic(self._compute, min_length=2)
+        return FittedStatistic(self._compute, min_length=2, check_kind=self._check_kind)
+
+    def _check_kind(self, kind: Kind) -> None:
+        if self.band is not None and kind == "difference":
+            raise ValueError("band needs depth=1 in hierarchical: half differences mirror the frequency axis.")
 
     def _compute(self, derived: DerivedSeries) -> Distribution:
-        if self.band is not None and derived.kind == "difference":
-            raise ValueError("band needs depth=1 in hierarchical: half differences mirror the frequency axis.")
+        self._check_kind(derived.kind)
         fs = self.fs / derived.scale
         # Compare frequencies, not FFT bins: a band just above the highest frequency can end in the last bin.
         # The margin covers the rounding of the division, here and in a band edge computed by the caller.
-        if self.band is not None and self.band[1] > fs / 2 + 2 * math.ulp(fs / 2):
+        if self.band is not None and (fs == 0 or self.band[1] > fs / 2 + 2 * math.ulp(fs / 2)):
             raise InsufficientDataError(f"band goes above {fs / 2:g}, the highest frequency of the series.")
-        x = derived.series.astype(float, copy=False)
+        x = as_float_without_integer_offset(derived.series)
         if self.method == "periodogram":
             n_fft = len(x)
             power = one_sided_power(x[None, :], np.ones(n_fft))
@@ -111,19 +116,19 @@ class PowerSpectrum:
             # periodic Hann window, as scipy.signal.get_window("hann", n_fft)
             window = 0.5 - 0.5 * np.cos(2.0 * np.pi * np.arange(n_fft) / n_fft)
             power = one_sided_power(segments, window)
-        if self.band is None:
-            return Distribution.from_weights(power)
+        first, stop = 0, len(power)
+        if self.band is not None:
+            # Both band edges are inclusive. Allow for rounding when converting them to bin indices.
+            low, high = self.band
+            left, right = low / fs * n_fft, high / fs * n_fft
+            first = max(1, math.ceil(left - 2 * math.ulp(left))) if low > 0 else 0
+            stop = min(stop, math.floor(right + 2 * math.ulp(right)) + 1)
+            if stop - first < 2:
+                raise InsufficientDataError("band holds fewer than two frequencies of the spectrum.")
 
-        # Both band edges are inclusive. Allow for rounding in the two operations
-        # converting each frequency to its (possibly fractional) FFT bin index.
-        low, high = self.band
-        left = low / fs * n_fft
-        right = high / fs * n_fft
-        first = max(1, math.ceil(left - 2 * math.ulp(left))) if low > 0 else 0
-        last = math.floor(right + 2 * math.ulp(right))
-        if last <= first:
-            raise InsufficientDataError("band holds fewer than two frequencies of the spectrum.")
-        return Distribution.from_weights(power[first : last + 1])
+        frequencies = (np.arange(first, stop, dtype=np.float64) / n_fft) * fs
+        outcomes = None if np.any(frequencies[1:] <= frequencies[:-1]) else frequencies
+        return Distribution.from_weights(power[first:stop], outcomes=outcomes, total_outcomes=stop - first)
 
 
 def spectral_entropy(

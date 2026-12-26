@@ -203,7 +203,7 @@ def new_measure_cases(x):
         pe.spectral_entropy(x, fs=100, method="welch", nperseg=128),
         {"antropy": lambda: ant.spectral_entropy(x, 100, method="welch", nperseg=128)},
     )
-    yield "SVD entropy m=4", pe.svd_entropy(x, m=4), {"antropy": lambda: ant.svd_entropy(x, m=4)}
+    yield "SVD entropy m=4", pe.svd_entropy(x, m=4), {"antropy": lambda: ant.svd_entropy(x, order=4)}
     yield "wavelet entropy db4", pe.wavelet_entropy(x, wavelet="db4"), {"pywt": lambda: wavelet_reference(x, "db4")}
     yield (
         "hierarchical SampEn, 3 levels",

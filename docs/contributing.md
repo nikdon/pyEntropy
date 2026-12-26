@@ -56,8 +56,8 @@ Code should be simple enough to understand, so that it is clear how and why it w
    usable.
 5. `compute` raises `ValueError` for a kind of derived series that the settings cannot describe, and
    `InsufficientDataError` for a series with too little data. The procedures turn the second one into NaN.
-6. A statistic with `fit` gets the validated series, in which integers stay exact. A plain function gets its own float
-   copy.
+6. A statistic with `fit` gets the validated series, in which integers stay exact. A plain function gets a writable
+   copy in the dtype of the series it evaluates.
 7. Only distributions with equal `outcome_space` can be pooled. `None` means unknown and cannot be pooled.
 8. A named function, such as `permutation_entropy`, applies a functional to the value of its statistic in one line.
 9. Python code never runs per sample, window or outcome. Keep validation out of inner numerical loops.

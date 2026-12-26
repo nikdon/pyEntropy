@@ -12,8 +12,8 @@ module knows a particular statistic, measure or multiscale procedure.
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass
-from typing import Any, Generic, Literal, Protocol, SupportsFloat, SupportsIndex, TypeVar, overload
+from dataclasses import dataclass, field
+from typing import Any, Generic, Literal, Protocol, SupportsFloat, SupportsIndex, TypeVar, cast, overload
 
 import numpy as np
 from numpy.typing import ArrayLike, NDArray  # noqa: TC002 - resolve annotations at runtime
@@ -21,8 +21,8 @@ from numpy.typing import ArrayLike, NDArray  # noqa: TC002 - resolve annotations
 from pyentrp._common.validation import FloatArray, Series, as_array, check_length, settle, validate_series
 
 S = TypeVar("S")
-S_co = TypeVar("S_co", covariant=True)
-R = TypeVar("R")
+R = TypeVar("R", bound=float | dict[str, float])
+T = TypeVar("T")
 
 Kind = Literal["mean", "variance", "difference"]
 Features = dict[str, FloatArray]
@@ -67,32 +67,44 @@ class FittedStatistic(Generic[S]):
         Length of the shortest series that `compute` accepts.
     pool : callable or None
         Combines a list of values of the statistic into one, or None if there is no usual way to do it.
+    check_kind : callable or None
+        Checks a derived series kind ("mean", "variance", or "difference"). Raise ValueError for an incompatible
+        setting. Multiscale procedures call it even if a series is too short to compute.
 
     """
 
     compute: Callable[[DerivedSeries], S]
     min_length: int = 1
     pool: Callable[[Sequence[S]], S] | None = None
+    check_kind: Callable[[Kind], None] | None = field(default=None, kw_only=True)
 
 
-class Statistic(Protocol[S_co]):
+class Statistic(Protocol[S]):
     """Anything with a `fit` method that returns a `FittedStatistic`."""
 
-    def fit(self, original: Series, /) -> FittedStatistic[S_co]:
+    def fit(self, original: Series, /) -> FittedStatistic[S]:
         """Calibrate on the original series, and return the statistic for that series and those derived from it."""
         ...
 
 
-def fit_statistic(statistic: Statistic[S] | Callable[[FloatArray], S], x: Series) -> FittedStatistic[S]:
-    """Return the fitted statistic for a validated series. A plain function needs no calibration."""
+def fit_statistic(statistic: Statistic[S] | Callable[[Series], S], x: Series) -> FittedStatistic[S]:
+    """Fit a calibrated statistic or adapt a plain function to a writable copy of each series."""
+    fit = getattr(statistic, "fit", None)
+    if callable(fit):
+        return cast("FittedStatistic[S]", fit(x))
     if callable(statistic):
-        # Its own copy keeps in-place work of the function away from the data of the caller.
-        return FittedStatistic(lambda derived: statistic(np.array(derived.series, dtype=np.float64)))
-    return statistic.fit(x)
+        return FittedStatistic(lambda derived: statistic(derived.series.copy()))
+    raise TypeError("statistic must be a function of a series or an object with a fit method.")
 
 
-def compute_statistic(time_series: ArrayLike, statistic: Statistic[S] | Callable[[FloatArray], S]) -> S:
+@overload
+def compute_statistic(time_series: ArrayLike, statistic: Statistic[S]) -> S: ...
+@overload
+def compute_statistic(time_series: ArrayLike, statistic: Callable[[Series], S]) -> S: ...
+def compute_statistic(time_series: ArrayLike, statistic: Statistic[S] | Callable[[Series], S]) -> S:
     """Return the value of a statistic for one series.
+
+    Objects with a `fit` method are calibrated first. A plain function gets a writable copy of the validated series.
 
     Examples
     --------
@@ -108,11 +120,12 @@ def compute_statistic(time_series: ArrayLike, statistic: Statistic[S] | Callable
 
 
 @dataclass(frozen=True, slots=True, init=False)
-class Measure(Generic[R]):
+class Measure(Generic[S, R]):
     """A statistic and the functional that turns its value into a number.
 
     Call a measure with a series, or pass it to a multiscale procedure. It does not depend on any series, so one
-    measure can be used many times.
+    measure can be used many times. In `Measure[S, R]`, `S` is the type of the statistic's value and `R` is the
+    result for one series.
 
     Attributes
     ----------
@@ -134,24 +147,40 @@ class Measure(Generic[R]):
 
     """
 
-    statistic: Statistic[Any] | Callable[[FloatArray], Any]
-    functional: Callable[[Any], SupportsFloat] | Mapping[str, Callable[[Any], SupportsFloat]]
+    statistic: Statistic[S] | Callable[[Series], S]
+    functional: Callable[[S], SupportsFloat] | Mapping[str, Callable[[S], SupportsFloat]]
 
     @overload
     def __init__(
-        self: Measure[dict[str, float]],
-        statistic: Statistic[S] | Callable[[FloatArray], S],
-        functional: Mapping[str, Callable[[S], SupportsFloat]],
+        self: Measure[T, dict[str, float]],
+        statistic: Statistic[T],
+        functional: Mapping[str, Callable[[T], SupportsFloat]],
     ) -> None: ...
     @overload
     def __init__(
-        self: Measure[float],
-        statistic: Statistic[S] | Callable[[FloatArray], S],
-        functional: Callable[[S], SupportsFloat],
+        self: Measure[T, float],
+        statistic: Statistic[T],
+        functional: Callable[[T], SupportsFloat],
     ) -> None: ...
-    def __init__(self, statistic: Any, functional: Any) -> None:
+    @overload
+    def __init__(
+        self: Measure[T, dict[str, float]],
+        statistic: Callable[[Series], T],
+        functional: Mapping[str, Callable[[T], SupportsFloat]],
+    ) -> None: ...
+    @overload
+    def __init__(
+        self: Measure[T, float],
+        statistic: Callable[[Series], T],
+        functional: Callable[[T], SupportsFloat],
+    ) -> None: ...
+    def __init__(
+        self,
+        statistic: Statistic[S] | Callable[[Series], S],
+        functional: Callable[[S], SupportsFloat] | Mapping[str, Callable[[S], SupportsFloat]],
+    ) -> None:
         """Check and store the statistic and the functional or functionals."""
-        if isinstance(statistic, type) or not (callable(statistic) or hasattr(statistic, "fit")):
+        if isinstance(statistic, type) or not (callable(statistic) or callable(getattr(statistic, "fit", None))):
             raise TypeError("statistic must be a function of a series or an object with a fit method.")
         if isinstance(functional, Mapping):
             functional = dict(functional)
@@ -166,19 +195,19 @@ class Measure(Generic[R]):
         """The names of the results, or None if the result is one number."""
         return tuple(self.functional) if isinstance(self.functional, Mapping) else None
 
-    def value(self, statistic: Any) -> float | dict[str, float]:
+    def value(self, statistic: S) -> R:
         """Apply the functional to a value of the statistic that was computed before."""
         if isinstance(self.functional, Mapping):
-            return {name: as_scalar(function(statistic)) for name, function in self.functional.items()}
-        return as_scalar(self.functional(statistic))
+            return cast("R", {name: as_scalar(function(statistic)) for name, function in self.functional.items()})
+        return cast("R", as_scalar(self.functional(statistic)))
 
     @overload
     def __call__(self, time_series: ArrayLike, *, axis: None = None) -> R: ...
     @overload
-    def __call__(self: Measure[dict[str, float]], time_series: ArrayLike, *, axis: SupportsIndex) -> Features: ...
+    def __call__(self: Measure[S, dict[str, float]], time_series: ArrayLike, *, axis: SupportsIndex) -> Features: ...
     @overload
-    def __call__(self: Measure[float], time_series: ArrayLike, *, axis: SupportsIndex) -> FloatArray: ...
-    def __call__(self, time_series: ArrayLike, *, axis: SupportsIndex | None = None) -> Any:
+    def __call__(self: Measure[S, float], time_series: ArrayLike, *, axis: SupportsIndex) -> FloatArray: ...
+    def __call__(self, time_series: ArrayLike, *, axis: SupportsIndex | None = None) -> R | FloatArray | Features:
         """Return the result for one series, or for each series along the time axis `axis`."""
         if axis is None:
             return self.value(compute_statistic(time_series, self.statistic))

@@ -194,6 +194,13 @@ class TestDefaultPools(unittest.TestCase):
 
 
 class TestPoolArgument(unittest.TestCase):
+    def test_the_default_pool_preserves_counts_for_one_usable_offset(self):
+        x = np.array([1, 3, 2, 4, 1, 3])
+        measure = pe.Measure(pe.OrdinalPatterns(order=2), pe.miller_madow)
+        actual = pe.refined_composite_multiscale(x, measure=measure, scales=[1, 3], diagnostics=True)
+        np.testing.assert_array_equal(actual.values, [measure(x), measure(pe.coarse_grain(x, scale=3))])
+        self.assertEqual([distribution.kind for distribution in actual.statistics], ["counts", "counts"])
+
     def test_replaces_the_default(self):
         measure = pe.Measure(Lengths(), float)
         x = np.arange(9)

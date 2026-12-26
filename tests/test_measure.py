@@ -112,6 +112,24 @@ class TestMeasure(unittest.TestCase):
         self.assertRaises(pe.InsufficientDataError, pe.Measure(AtLeastTwo(), float), [1])
         self.assertRaises(pe.InsufficientDataError, pe.compute_statistic, [1], AtLeastTwo())
 
+    def test_fit_takes_precedence_for_a_callable_statistic(self):
+        class Center:
+            def __call__(self, series):
+                return 42.0
+
+            def fit(self, original):
+                baseline = float(np.mean(original))
+                return pe.FittedStatistic(lambda derived: float(np.mean(derived.series)) - baseline, pool=sum)
+
+        series = [1, 3, 7, 13]
+        center = Center()
+        measure = pe.Measure(center, float)
+        self.assertEqual(pe.compute_statistic(series, center), 0.0)
+        self.assertEqual(measure(series), 0.0)
+        np.testing.assert_array_equal(pe.hierarchical(series, measure=measure, depth=2), [0, 0, -8])
+        np.testing.assert_array_equal(pe.refined_composite_multiscale(series, measure=measure, scales=[1, 2]), [0, -1])
+        np.testing.assert_array_equal(pe.multiscale(series, func=center, scales=[1, 2]), [42, 42])
+
     def test_a_measure_of_module_functions_pickles(self):
         measure = pe.Measure(np.ptp, float)
         copy = pickle.loads(pickle.dumps(measure))
@@ -120,9 +138,11 @@ class TestMeasure(unittest.TestCase):
 
 
 class TestWhatAStatisticReceives(unittest.TestCase):
-    def test_a_function_gets_its_own_float_copy(self):
+    def test_a_function_gets_its_own_copy_in_the_validated_dtype(self):
+        received = []
+
         def mutate(series):
-            self.assertEqual(series.dtype, np.float64)
+            received.append(series.dtype)
             total = float(series.sum())
             series.fill(50)
             return total
@@ -133,7 +153,16 @@ class TestWhatAStatisticReceives(unittest.TestCase):
                 self.assertEqual(pe.compute_statistic(x, mutate), 6)
                 self.assertEqual(pe.Measure(mutate, float)(x), 6)
                 np.testing.assert_array_equal(pe.multiscale(x, scales=[1], measure=pe.Measure(mutate, float)), [6])
+                self.assertEqual(received[-3:], [np.dtype(dtype)] * 3)
                 np.testing.assert_array_equal(x, [0, 1, 2, 3])
+
+    def test_a_callback_at_scale_one_keeps_integer_order(self):
+        x = np.array([0, 1, 0, 1, 0, 1], dtype=np.int64) + 2**62
+
+        def ordinal(series):
+            return pe.permutation_entropy(series, order=2)
+
+        np.testing.assert_array_equal(pe.multiscale(x, scales=[1], func=ordinal), [ordinal(x)])
 
     def test_fit_and_compute_get_exact_integers_that_they_cannot_change(self):
         statistic = NodeLengths([], [])

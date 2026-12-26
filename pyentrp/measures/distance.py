@@ -13,7 +13,7 @@ from typing import Literal, SupportsIndex, get_args
 import numpy as np
 from numpy.typing import ArrayLike  # noqa: TC002 - runtime annotation
 
-from pyentrp._common.signal import rescale_signal, window_length
+from pyentrp._common.signal import as_float_without_integer_offset, rescale_signal, window_length
 from pyentrp._common.validation import FloatArray, Series, check_integer, settle
 from pyentrp.distributions.distribution import Distribution
 from pyentrp.distributions.information import shannon
@@ -100,7 +100,7 @@ class DistanceHistogram:
         return FittedStatistic(self._compute, min_length=window_length(self.m, self.delay) + 1)  # two templates
 
     def _compute(self, derived: DerivedSeries) -> Distribution:
-        x = rescale_signal(derived.series.astype(float, copy=False))
+        x = rescale_signal(as_float_without_integer_offset(derived.series))
         m, delay = self.m, self.delay
         n_win = len(x) - (m - 1) * delay
         n_pairs = n_win * (n_win - 1) // 2
@@ -110,8 +110,8 @@ class DistanceHistogram:
         largest = float(np.max(np.ptp(templates, axis=0)))
         smallest = closest_pair_distance(templates)
         counts = np.zeros(n_bins, dtype=np.int64)
-        # Distances are equal if they differ by no more than the rounding of the samples and their differences.
-        if largest - smallest <= 4 * np.spacing(np.max(np.abs(templates))):
+        # Allow for rounding at the scale of the distances themselves, which do not depend on the signal's baseline.
+        if largest - smallest <= 4 * np.spacing(largest):
             counts[0] = n_pairs
             return Distribution.from_counts(counts)
         # Bins finer than the floats around the distances have no distinct edges. Such close distances

@@ -29,8 +29,7 @@ Some results differ, mostly for degenerate input for which 2.x gave no meaningfu
 - `shannon_entropy` raises `ValueError` for an empty series (2.x returned -0.0) and `TypeError` for a set or another
   object that is not a sequence. It counts all values of a multidimensional array and the characters of bytes.
 - `time_delay_embedding` and `util_pattern_space` raise `ValueError` for a dimension or delay below 1.
-- `util_granulate_time_series` returns float64 also for float32 input, and raises `ValueError` for a series that is not
-  one-dimensional.
+- `util_granulate_time_series` raises `ValueError` for a series that is not one-dimensional.
 
 ## Move to version 3 calls
 
@@ -91,6 +90,9 @@ differ:
   a call with a smaller `m`.
 - **Scales.** Pass `scales=` with the scales to evaluate, in output order, such as `range(1, 6)` or `[1, 2, 4, 8]`.
   Scales that are too short return NaN with one `RuntimeWarning`.
+- **Coarse-graining precision.** The new API computes block means in float64. The 2.x functions that coarse-grain
+  float32 input in float32 retain that behavior in `pyentrp.entropy`. Rounding a block mean can change ties and
+  template matches.
 - **inf instead of NaN.** If templates of m samples match but no templates of m + 1 samples do, `rcmse` returned NaN.
   `refined_composite_multiscale` returns inf, as `sample_entropy` does. The value is still NaN if no templates match at
   either length. `~np.isfinite(values)` selects both cases.

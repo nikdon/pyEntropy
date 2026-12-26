@@ -54,6 +54,12 @@ def lehmer_codes(x: Series, order: int, delay: int) -> IntArray:
     comps = [(x[k * delay :] < x[: n - k * delay]).view(np.uint8) for k in range(1, order)]
     if order == 2:
         return comps[0]
+    if order == 3:
+        # The two Lehmer digits have weights 2 and 1, and all six codes fit in uint8.
+        codes = comps[0][:n_win] + comps[1]
+        codes *= 2
+        codes += comps[0][delay:]
+        return codes
 
     max_id = math.factorial(order)
     # not uint64, which np.bincount of NumPy 1.26 does not accept

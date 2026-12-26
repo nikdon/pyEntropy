@@ -120,10 +120,10 @@ class TestSpectralFrequencies(unittest.TestCase):
 
     def test_band_is_rejected_on_difference_nodes(self):
         """Difference nodes mirror the frequency axis: a 40 Hz tone appears at 10 Hz."""
-        with self.assertRaisesRegex(ValueError, "band"):
-            pe.hierarchical(
-                self.SIGNAL, measure=pe.Measure(pe.PowerSpectrum(fs=self.FS, band=(8, 12)), pe.shannon), depth=2
-            )
+        measure = pe.Measure(pe.PowerSpectrum(fs=self.FS, band=(8, 12)), pe.shannon)
+        for signal in (self.SIGNAL, self.SIGNAL[:2]):
+            with self.subTest(length=len(signal)), self.assertRaisesRegex(ValueError, "band"):
+                pe.hierarchical(signal, measure=measure, depth=2)
         root = pe.hierarchical(
             self.SIGNAL, measure=pe.Measure(pe.PowerSpectrum(fs=self.FS, band=(8, 12)), pe.shannon), depth=1
         )
@@ -243,13 +243,16 @@ class TestCallables(unittest.TestCase):
                 np.testing.assert_array_equal(x, X + 3.0)
                 np.testing.assert_array_equal(result, method(x, func=spread, **grid(method, 3)))
 
-    def test_functions_get_floats(self):
-        """Keep the arithmetic of a function from overflowing in the integer type of the data."""
+    def test_a_callback_can_choose_its_arithmetic_dtype(self):
         x = np.array([-30000, 25723, 100, 200], dtype=np.int16)
+
+        def spread(series):
+            return np.ptp(series.astype(np.float64))
+
         for method in (pe.multiscale, pe.composite_multiscale, pe.hierarchical):
             with self.subTest(method=method.__name__):
-                self.assertEqual(method(x, func=np.ptp, **grid(method, 1))[0], 55723.0)
-                self.assertEqual(method(x, func=lambda s: s.dtype == np.float64, **grid(method, 1))[0], 1.0)
+                self.assertEqual(method(x, func=spread, **grid(method, 1))[0], 55723.0)
+                self.assertEqual(method(x, func=lambda s: s.dtype == np.int16, **grid(method, 1))[0], 1.0)
 
     def test_callable_that_is_not_hashable(self):
         """Accept a frozen dataclass with an array: it has a hash method, which fails."""

@@ -166,7 +166,8 @@ class Distribution:
                 raise TypeError("outcomes must be numeric or text labels.")
             if labels.dtype.kind == "f" and not np.isfinite(labels).all():
                 raise ValueError("outcomes must be finite.")
-            if len(np.unique(labels, axis=0)) != len(labels):
+            strictly_increasing = labels.ndim == 1 and np.all(labels[1:] > labels[:-1])
+            if not strictly_increasing and len(np.unique(labels, axis=0 if labels.ndim == 2 else None)) != len(labels):
                 raise ValueError("outcomes must be unique.")
         if kind == "probabilities":
             total = float(values.sum())

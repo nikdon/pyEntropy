@@ -43,11 +43,11 @@ s: float = pe.miller_madow(pe.Distribution.from_counts([3, 1]))
 weighted = pe.OrdinalPatterns(weights=pe.VarianceWeights())
 aware = pe.OrdinalPatterns(weights=pe.AmplitudeWeights(amplitude=np.float32(0.25)))
 
-# a measure has the type of its result
+# a measure carries the statistic's value type and the result type
 single = pe.Measure(pe.OrdinalPatterns(order=3), pe.shannon)
-assert_type(single, pe.Measure[float])
+assert_type(single, pe.Measure[pe.Distribution, float])
 configured = pe.Measure(pe.OrdinalPatterns(), partial(pe.renyi, q=2))
-assert_type(configured, pe.Measure[float])
+assert_type(configured, pe.Measure[pe.Distribution, float])
 
 
 def corrected(counts: pe.Distribution) -> float:
@@ -55,16 +55,18 @@ def corrected(counts: pe.Distribution) -> float:
 
 
 estimated = pe.Measure(weighted, corrected)
-assert_type(estimated, pe.Measure[float])
+assert_type(estimated, pe.Measure[pe.Distribution, float])
 matched = pe.Measure(pe.TemplateMatching(m=2, tolerance=pe.StandardDeviationTolerance(0.2)), pe.entropy_rate)
-assert_type(matched, pe.Measure[float])
+assert_type(matched, pe.Measure[pe.TemplateMatches, float])
 fuzzy = pe.Measure(pe.FuzzyTemplateMatching(exponent=np.float32(2)), pe.entropy_rate)
 approximate = pe.Measure(pe.TemplatewiseMatching(tolerance=0.2), pe.entropy_rate)
 grouped = pe.Measure(pe.OrdinalPatterns(order=3), {"H": pe.shannon, "C": pe.jensen_shannon_complexity})
-assert_type(grouped, pe.Measure[dict[str, float]])
+assert_type(grouped, pe.Measure[pe.Distribution, dict[str, float]])
 
 assert_type(single(x), float)
 assert_type(grouped(x), dict[str, float])
+assert_type(single.value(distribution), float)
+assert_type(grouped.value(distribution), dict[str, float])
 batch: NDArray[np.float64] = single(x.reshape(5, 100), axis=-1)
 columns: dict[str, NDArray[np.float64]] = grouped(x.reshape(5, 100), axis=1)
 
@@ -85,7 +87,7 @@ tree_profile: pe.MultiscaleResult = pe.hierarchical(x, measure=single, diagnosti
 
 
 # any function of a series works, typed or not
-def spread(series: NDArray[np.float64]) -> float:
+def spread(series: Series) -> float:
     return float(np.ptp(series))
 
 
@@ -98,12 +100,15 @@ def positive(series: Series) -> pe.Distribution:
     return pe.Distribution.from_counts(np.bincount((np.asarray(series) > 0).astype(np.intp), minlength=2))
 
 
-assert_type(pe.Measure(positive, pe.shannon), pe.Measure[float])
+assert_type(pe.Measure(positive, pe.shannon), pe.Measure[pe.Distribution, float])
 assert_type(pe.compute_statistic(x, positive), pe.Distribution)
 
 
 @dataclass(frozen=True)
 class AboveMean:
+    def __call__(self, series: Series) -> str:
+        return str(len(series))
+
     def fit(self, original: Series) -> pe.FittedStatistic[int]:
         threshold = float(np.mean(original))
         return pe.FittedStatistic(
@@ -113,7 +118,7 @@ class AboveMean:
 
 assert_type(pe.compute_statistic(x, AboveMean()), int)
 adaptive = pe.Measure(AboveMean(), float)
-assert_type(adaptive, pe.Measure[float])
+assert_type(adaptive, pe.Measure[int, float])
 
 # utilities
 coarse: NDArray[np.float64] = pe.coarse_grain(x, scale=2, method="variance")

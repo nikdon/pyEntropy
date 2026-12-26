@@ -13,7 +13,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, replace
-from typing import Any, Literal, SupportsFloat, SupportsIndex, overload
+from typing import Any, Generic, Literal, SupportsFloat, SupportsIndex, TypeVar, overload
 
 import numpy as np
 from numpy.typing import ArrayLike  # noqa: TC002 - resolve annotations at runtime
@@ -24,6 +24,7 @@ from pyentrp.measure import (
     Features,
     FittedStatistic,
     Measure,
+    Statistic,
     as_scalar,
     batch_series,
     empty_values,
@@ -34,8 +35,10 @@ from pyentrp.measure import (
 from pyentrp.scales.decomposition import CoarseGraining, Grid, scale_grid, tree_grid
 from pyentrp.scales.result import MultiscaleResult
 
-ScalarFunction = Callable[[FloatArray], SupportsFloat]
-_Pool = Callable[[Sequence[Any]], Any]
+S = TypeVar("S")
+R = TypeVar("R", bound=float | dict[str, float])
+ScalarFunction = Callable[[Series], SupportsFloat]
+_Pool = Callable[[Sequence[S]], S]
 
 # From the derived series of a cell to its value. Each function returns the value of the statistic for a
 # MultiscaleResult, and the value of the measure.
@@ -43,13 +46,13 @@ _Pool = Callable[[Sequence[Any]], Any]
 _Result = tuple[Any, float | dict[str, float]]
 
 
-def _of_one(measure: Measure[Any], fitted: FittedStatistic[Any], series: Iterable[DerivedSeries]) -> _Result:
+def _of_one(measure: Measure[S, R], fitted: FittedStatistic[S], series: Iterable[DerivedSeries]) -> _Result:
     (derived,) = series
     statistic = fitted.compute(derived)
     return statistic, measure.value(statistic)
 
 
-def _averaged(measure: Measure[Any], fitted: FittedStatistic[Any], series: Iterable[DerivedSeries]) -> _Result:
+def _averaged(measure: Measure[S, R], fitted: FittedStatistic[S], series: Iterable[DerivedSeries]) -> _Result:
     """Apply the functional to every value of the statistic, and average the results."""
     statistics = tuple(map(fitted.compute, series))
     values: list[Any] = [measure.value(statistic) for statistic in statistics]
@@ -67,24 +70,30 @@ def _mean(values: list[float]) -> float:
 
 
 @dataclass(frozen=True, slots=True)
-class _PoolingStatistic:
+class _PoolingStatistic(Generic[S]):
     """A statistic whose fitted form has a pooling function: the given one, or else the usual one of the statistic."""
 
-    statistic: Any
-    pool: _Pool | None
+    statistic: Statistic[S] | Callable[[Series], S]
+    pool: _Pool[S] | None
 
-    def fit(self, original: Series) -> FittedStatistic[Any]:
+    def fit(self, original: Series) -> FittedStatistic[S]:
         fitted = fit_statistic(self.statistic, original)
-        pool = self.pool or fitted.pool
+        if self.pool is not None:
+            return replace(fitted, pool=self.pool)
+        pool = fitted.pool
         if pool is None:
             raise TypeError("The values of this statistic have no usual way to be pooled. Pass a function as pool=.")
-        return replace(fitted, pool=pool)
+
+        def combine(parts: Sequence[S]) -> S:
+            return parts[0] if len(parts) == 1 else pool(parts)
+
+        return replace(fitted, pool=combine)
 
 
-def _pooled(measure: Measure[Any], fitted: FittedStatistic[Any], series: Iterable[DerivedSeries]) -> _Result:
+def _pooled(measure: Measure[S, R], fitted: FittedStatistic[S], series: Iterable[DerivedSeries]) -> _Result:
     """Pool the values of the statistic of the series that hold enough data, and apply the functional to the result."""
     assert fitted.pool is not None  # from _PoolingStatistic
-    statistics: list[Any] = []
+    statistics: list[S] = []
     failure = None
     for derived in series:
         try:
@@ -117,9 +126,9 @@ def _recordings(time_series: ArrayLike, axis: SupportsIndex | None) -> tuple[tup
 
 def _traverse(
     time_series: ArrayLike,
-    measure: Measure[Any],
+    measure: Measure[S, R],
     grid: Grid,
-    evaluate: Callable[[Measure[Any], FittedStatistic[Any], Iterable[DerivedSeries]], _Result],
+    evaluate: Callable[[Measure[S, R], FittedStatistic[S], Iterable[DerivedSeries]], _Result],
     *,
     axis: SupportsIndex | None,
     diagnostics: bool,
@@ -128,37 +137,48 @@ def _traverse(
     batch, recordings = _recordings(time_series, axis)
     shape = (*batch, len(grid.coordinates))
     values = empty_values(shape, measure.names)
-    statistics = np.full(shape, None, dtype=object)
-    statuses = np.full(shape, "ok", dtype=object)
-    n_samples = np.zeros(shape, dtype=np.int64)
-    problems: list[str] = []
+    details = (
+        (
+            np.full(shape, None, dtype=object),
+            np.full(shape, "ok", dtype=object),
+            np.zeros(shape, dtype=np.int64),
+        )
+        if diagnostics
+        else None
+    )
+    first_problem = None
     for row, series in recordings:
         x = readonly(validate_series(series, keep_integer=True))
         fitted = fit_statistic(measure.statistic, x)
+        if fitted.check_kind is not None:
+            for kind in grid.kinds:
+                fitted.check_kind(kind)
         for column, cell in enumerate(grid.cells(x, fitted.min_length)):
             index = (*row, column)
-            n_samples[index] = cell.n_samples
-            if cell.missing:
-                statuses[index] = cell.missing
-                if cell.missing == "too_short":
-                    problems.append(
-                        f"Coarse-grained series are shorter than {fitted.min_length} samples "
-                        f"at {grid.unit} {cell.number}."
-                    )
-                continue
-            try:
-                statistic, value = evaluate(measure, fitted, cell.series)
-            except InsufficientDataError as error:
-                statuses[index] = "insufficient_data"
-                problems.append(f"Cannot compute the measure at {grid.unit} {cell.number}: {error}")
-                continue
-            store(values, index, value)
-            if diagnostics:
-                statistics[index], statuses[index] = statistic, _status(statistic)
-    if problems:
-        warn(f"{problems[0]} Returning NaN for affected {grid.unit}s.", RuntimeWarning)
-    if not diagnostics:
+            status = cell.missing
+            statistic = None
+            if status is None:
+                try:
+                    statistic, value = evaluate(measure, fitted, cell.series)
+                except InsufficientDataError as error:
+                    status = "insufficient_data"
+                    first_problem = first_problem or f"Cannot compute the measure at {grid.unit} {cell.number}: {error}"
+                else:
+                    store(values, index, value)
+            elif status == "too_short":
+                first_problem = first_problem or (
+                    f"Coarse-grained series are shorter than {fitted.min_length} samples at {grid.unit} {cell.number}."
+                )
+            if details is not None:
+                statistics, statuses, n_samples = details
+                statistics[index] = statistic
+                statuses[index] = status or _status(statistic)
+                n_samples[index] = cell.n_samples
+    if first_problem is not None:
+        warn(f"{first_problem} Returning NaN for affected {grid.unit}s.", RuntimeWarning)
+    if details is None:
         return values
+    statistics, statuses, n_samples = details
     status_names = statuses.astype(str)
     for array in (*(values.values() if isinstance(values, dict) else (values,)), statistics, status_names, n_samples):
         array.flags.writeable = False
@@ -168,7 +188,7 @@ def _traverse(
 # Procedures
 
 
-def _require_measure(measure: object) -> Measure[Any]:
+def _require_measure(measure: Measure[S, R]) -> Measure[S, R]:
     if not isinstance(measure, Measure):
         raise TypeError(
             "measure= takes a Measure, such as Measure(OrdinalPatterns(), shannon). "
@@ -177,15 +197,20 @@ def _require_measure(measure: object) -> Measure[Any]:
     return measure
 
 
-def _as_measure(measure: Measure[Any] | None, func: ScalarFunction | None) -> Measure[Any]:
+def _as_measure(measure: Measure[Any, Any] | None, func: ScalarFunction | None) -> Measure[Any, Any]:
     """Return the measure to apply; an ordinary function is a statistic whose value is the result."""
-    if (measure is None) == (func is None):
-        raise TypeError("Pass exactly one of measure= or func=.")
-    if func is None:
+    if measure is not None and func is None:
         return _require_measure(measure)
+    if measure is not None or func is None:
+        raise TypeError("Pass exactly one of measure= or func=.")
     if not callable(func):
         raise TypeError("func must be a function of a series that returns a real number.")
-    return Measure(func, as_scalar)
+
+    def callback(series: Series) -> SupportsFloat:
+        # func= evaluates each series independently, even when the callable has a fit method.
+        return func(series)
+
+    return Measure(callback, as_scalar)
 
 
 @overload
@@ -193,7 +218,7 @@ def multiscale(
     time_series: ArrayLike,
     *,
     scales: Sequence[SupportsIndex],
-    measure: Measure[Any] | None = None,
+    measure: Measure[Any, Any] | None = None,
     func: ScalarFunction | None = None,
     axis: SupportsIndex | None = None,
     coarse_graining: CoarseGraining = "mean",
@@ -204,7 +229,7 @@ def multiscale(
     time_series: ArrayLike,
     *,
     scales: Sequence[SupportsIndex],
-    measure: Measure[dict[str, float]],
+    measure: Measure[Any, dict[str, float]],
     func: None = None,
     axis: SupportsIndex | None = None,
     coarse_graining: CoarseGraining = "mean",
@@ -215,7 +240,7 @@ def multiscale(
     time_series: ArrayLike,
     *,
     scales: Sequence[SupportsIndex],
-    measure: Measure[float] | None = None,
+    measure: Measure[Any, float] | None = None,
     func: ScalarFunction | None = None,
     axis: SupportsIndex | None = None,
     coarse_graining: CoarseGraining = "mean",
@@ -225,7 +250,7 @@ def multiscale(
     time_series: ArrayLike,
     *,
     scales: Sequence[SupportsIndex],
-    measure: Measure[Any] | None = None,
+    measure: Measure[Any, Any] | None = None,
     func: ScalarFunction | None = None,
     axis: SupportsIndex | None = None,
     coarse_graining: CoarseGraining = "mean",
@@ -244,8 +269,8 @@ def multiscale(
     measure : Measure, optional
         A statistic and a functional of its value. The statistic is calibrated once on each original series.
     func : callable, optional
-        A function of a series that returns a real number, instead of `measure`. It gets its own float copy of
-        each coarse-grained series.
+        A function of a series that returns a real number, instead of `measure`. It gets a writable copy of each
+        coarse-grained series with its dtype preserved.
     axis : int, optional
         The time axis of several series. The other axes keep their order and the scale axis is appended.
     coarse_graining : {"mean", "variance"}, default="mean"
@@ -293,7 +318,7 @@ def composite_multiscale(
     time_series: ArrayLike,
     *,
     scales: Sequence[SupportsIndex],
-    measure: Measure[Any] | None = None,
+    measure: Measure[Any, Any] | None = None,
     func: ScalarFunction | None = None,
     axis: SupportsIndex | None = None,
     coarse_graining: CoarseGraining = "mean",
@@ -304,7 +329,7 @@ def composite_multiscale(
     time_series: ArrayLike,
     *,
     scales: Sequence[SupportsIndex],
-    measure: Measure[dict[str, float]],
+    measure: Measure[Any, dict[str, float]],
     func: None = None,
     axis: SupportsIndex | None = None,
     coarse_graining: CoarseGraining = "mean",
@@ -315,7 +340,7 @@ def composite_multiscale(
     time_series: ArrayLike,
     *,
     scales: Sequence[SupportsIndex],
-    measure: Measure[float] | None = None,
+    measure: Measure[Any, float] | None = None,
     func: ScalarFunction | None = None,
     axis: SupportsIndex | None = None,
     coarse_graining: CoarseGraining = "mean",
@@ -325,7 +350,7 @@ def composite_multiscale(
     time_series: ArrayLike,
     *,
     scales: Sequence[SupportsIndex],
-    measure: Measure[Any] | None = None,
+    measure: Measure[Any, Any] | None = None,
     func: ScalarFunction | None = None,
     axis: SupportsIndex | None = None,
     coarse_graining: CoarseGraining = "mean",
@@ -381,8 +406,8 @@ def refined_composite_multiscale(
     time_series: ArrayLike,
     *,
     scales: Sequence[SupportsIndex],
-    measure: Measure[Any],
-    pool: _Pool | None = None,
+    measure: Measure[S, Any],
+    pool: _Pool[S] | None = None,
     axis: SupportsIndex | None = None,
     coarse_graining: CoarseGraining = "mean",
     diagnostics: Literal[True],
@@ -392,8 +417,8 @@ def refined_composite_multiscale(
     time_series: ArrayLike,
     *,
     scales: Sequence[SupportsIndex],
-    measure: Measure[dict[str, float]],
-    pool: _Pool | None = None,
+    measure: Measure[S, dict[str, float]],
+    pool: _Pool[S] | None = None,
     axis: SupportsIndex | None = None,
     coarse_graining: CoarseGraining = "mean",
     diagnostics: Literal[False] = False,
@@ -403,8 +428,8 @@ def refined_composite_multiscale(
     time_series: ArrayLike,
     *,
     scales: Sequence[SupportsIndex],
-    measure: Measure[float],
-    pool: _Pool | None = None,
+    measure: Measure[S, float],
+    pool: _Pool[S] | None = None,
     axis: SupportsIndex | None = None,
     coarse_graining: CoarseGraining = "mean",
     diagnostics: Literal[False] = False,
@@ -413,8 +438,8 @@ def refined_composite_multiscale(
     time_series: ArrayLike,
     *,
     scales: Sequence[SupportsIndex],
-    measure: Measure[Any],
-    pool: _Pool | None = None,
+    measure: Measure[S, Any],
+    pool: _Pool[S] | None = None,
     axis: SupportsIndex | None = None,
     coarse_graining: CoarseGraining = "mean",
     diagnostics: bool = False,
@@ -433,7 +458,9 @@ def refined_composite_multiscale(
     pool : callable, optional
         Takes the list of the values of the statistic for the offsets and returns one such value. By default,
         `TemplateMatching` and `FuzzyTemplateMatching` add their matches, and statistics of patterns average the
-        distributions (`mean_distribution`). Other statistics have no default.
+        distributions (`mean_distribution`). With the default pool, a single usable offset keeps its statistic,
+        including any counts. For a count-based estimator across several offsets, pass `pool=pooled_counts`.
+        Other statistics have no default.
 
     Returns
     -------
@@ -476,7 +503,7 @@ def hierarchical(
     time_series: ArrayLike,
     *,
     depth: SupportsIndex = 3,
-    measure: Measure[Any] | None = None,
+    measure: Measure[Any, Any] | None = None,
     func: ScalarFunction | None = None,
     axis: SupportsIndex | None = None,
     diagnostics: Literal[True],
@@ -486,7 +513,7 @@ def hierarchical(
     time_series: ArrayLike,
     *,
     depth: SupportsIndex = 3,
-    measure: Measure[dict[str, float]],
+    measure: Measure[Any, dict[str, float]],
     func: None = None,
     axis: SupportsIndex | None = None,
     diagnostics: Literal[False] = False,
@@ -496,7 +523,7 @@ def hierarchical(
     time_series: ArrayLike,
     *,
     depth: SupportsIndex = 3,
-    measure: Measure[float] | None = None,
+    measure: Measure[Any, float] | None = None,
     func: ScalarFunction | None = None,
     axis: SupportsIndex | None = None,
     diagnostics: Literal[False] = False,
@@ -505,7 +532,7 @@ def hierarchical(
     time_series: ArrayLike,
     *,
     depth: SupportsIndex = 3,
-    measure: Measure[Any] | None = None,
+    measure: Measure[Any, Any] | None = None,
     func: ScalarFunction | None = None,
     axis: SupportsIndex | None = None,
     diagnostics: bool = False,

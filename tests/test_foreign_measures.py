@@ -68,12 +68,12 @@ class TestReturnTypes(unittest.TestCase):
                     result = profile(method, X, 3, func=lambda s, func=func, select=select: select(func(s)))
                     np.testing.assert_array_equal(result, expected)
 
-    def test_functions_receive_floats_even_for_integer_symbols(self):
-        symbols = np.arange(32) % 3
+    def test_callbacks_keep_integer_symbols_until_coarse_graining(self):
+        symbols = np.arange(32, dtype=np.int16) % 3
         for method in METHODS:
             with self.subTest(method=method.__name__):
-                result = profile(method, symbols, 2, func=lambda s: float(s.dtype == np.float64))
-                np.testing.assert_array_equal(result, np.ones(len(result)))
+                result = profile(method, symbols, 2, func=lambda s: float(s.dtype == symbols.dtype))
+                np.testing.assert_array_equal(result, [1.0, *np.zeros(len(result) - 1)])
 
 
 class TestParameters(unittest.TestCase):

@@ -84,6 +84,15 @@ pe.refined_composite_multiscale(x, func=np.ptp, scales=grid)  # error
 pe.refined_composite_multiscale(x, scales=grid)  # error
 pe.hierarchical(x, measure=single, depth=3.0)  # error
 pe.refined_composite_multiscale(x, measure=single, scales=grid, pool=1)  # error
+matched = pe.Measure(pe.TemplateMatching(), pe.entropy_rate)
+pe.refined_composite_multiscale(x, measure=matched, scales=grid, pool=pe.pooled_counts)  # error
+pe.refined_composite_multiscale(x, measure=single, scales=grid, pool=len, diagnostics=True)  # error
+single.value(pe.compute_statistic(x, pe.TemplateMatching()))  # error
+
+
+def bad_widening(statistic: pe.Statistic[int]) -> pe.Statistic[int | str]:
+    return statistic  # error
+
 
 # the shape of a result
 a: float = grouped(x)  # error

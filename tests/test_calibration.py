@@ -1,5 +1,6 @@
 """Calibration and match count contracts of the statistics of template matches."""
 
+import operator
 import pickle
 import unittest
 import warnings
@@ -92,10 +93,13 @@ class TestCalibrationAcrossScales(unittest.TestCase):
         coarse = X.reshape(-1, 4).var(axis=1, ddof=1)
         for statistic, named in FAMILY:
             with self.subTest(statistic=statistic):
-                with self.assertRaisesRegex(ValueError, "Variance scaling requires"):
-                    pe.multiscale(
-                        X, measure=pe.Measure(statistic(m=1), pe.entropy_rate), scales=[4], coarse_graining="variance"
-                    )
+                measure = pe.Measure(statistic(m=1), pe.entropy_rate)
+                for procedure in (pe.multiscale, pe.composite_multiscale, pe.refined_composite_multiscale):
+                    kwargs = {"pool": operator.itemgetter(0)} if procedure is pe.refined_composite_multiscale else {}
+                    for series in (X, X[:3]):
+                        with self.subTest(procedure=procedure.__name__, length=len(series)):
+                            with self.assertRaisesRegex(ValueError, "Variance scaling requires"):
+                                procedure(series, measure=measure, scales=[4], coarse_graining="variance", **kwargs)
                 for tolerance, radius in (
                     (0.4, 0.4),
                     (pe.StandardDeviationTolerance(0.5, "derived"), 0.5 * np.std(coarse)),

@@ -44,6 +44,19 @@ class TestVarianceOfFlatBlocks(unittest.TestCase):
             ),
         )
 
+    def test_integer_offsets_keep_variance_and_template_distances(self):
+        x = np.array([0, 1, 0, 2, 0, 1, 0, 2])
+        expected = pe.sample_entropy(x, m=0, tolerance=0.5)
+        for offset, dtype in ((2**62, np.int64), (-(2**62), np.int64), (2**63, np.uint64)):
+            with self.subTest(offset=offset):
+                recorded = x.astype(dtype) + dtype(offset)
+                np.testing.assert_array_equal(pe.coarse_grain(recorded, scale=2, method="variance"), [0.5, 2, 0.5, 2])
+                np.testing.assert_array_equal(
+                    pe.multiscale(recorded, scales=[2], coarse_graining="variance", func=np.max), [2]
+                )
+                self.assertEqual(pe.sample_entropy(recorded, m=0, tolerance=0.5), expected)
+                self.assertEqual(pe.sample_entropy(recorded, m=0), pe.sample_entropy(x, m=0))
+
 
 class TestCosineThreshold(unittest.TestCase):
     def test_angles_equal_to_the_tolerance_match(self):
@@ -90,6 +103,13 @@ class TestCosineThreshold(unittest.TestCase):
                     result = pe.cosine_similarity_entropy(x, m=m, tolerance=tolerance, delay=len(rows))
                     self.assertAlmostEqual(result, expected, places=12)
 
+    def test_cosine_threshold_near_parallel_and_antiparallel(self):
+        # The closer pair has an angle of atan(1e-8) from parallel or antiparallel.
+        angle = math.atan(1e-8) / math.pi
+        self.assertGreater(angle, 1e-10)
+        self.assertEqual(pe.cosine_similarity_entropy([1, 0, 1, 1e-8], tolerance=1e-10), 0.0)
+        self.assertEqual(pe.cosine_similarity_entropy([1, 0, -1, 1e-8], tolerance=1 - 1e-10), 0.0)
+
 
 class TestDistributionOfEqualDistances(unittest.TestCase):
     def test_distinct_distances_do_not_depend_on_the_bin_count(self):
@@ -101,12 +121,14 @@ class TestDistributionOfEqualDistances(unittest.TestCase):
                     result = pe.distribution_entropy([0, gap, 1, 1], bins=bins, normalize=False)
                     self.assertAlmostEqual(result, math.log2(3) - 2 / 3, places=12)
 
-    def test_rounding_is_relative_to_the_data(self):
-        """Treat distances as equal when they differ by the rounding of samples far from 0."""
-        x = [1000.3, math.nextafter(1000.3, 2000.0), 1000.9, 1000.9]
-        for bins in (2, 512):
-            with self.subTest(bins=bins):
-                self.assertEqual(pe.distribution_entropy(x, bins=bins), 0.0)
+    def test_large_offsets_keep_distinct_distances(self):
+        """Keep representably distinct distances after adding an offset."""
+        x = np.array([0, 0.125, 1, 1])
+        expected = math.log2(3) - 2 / 3
+        for offset in (0, 1000, 1e15, -1e15):
+            for bins in (2, 512):
+                with self.subTest(offset=offset, bins=bins):
+                    self.assertAlmostEqual(pe.distribution_entropy(x + offset, bins=bins, normalize=False), expected)
 
     def test_distances_equal_up_to_rounding(self):
         """Give 0 instead of failing to split a range of one rounding error into bins."""

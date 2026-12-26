@@ -23,6 +23,28 @@ def _filters(name):
 
 
 class TestSpectralEntropy(unittest.TestCase):
+    def test_power_spectrum_retains_frequency_labels(self):
+        x = np.arange(32)
+        spectrum = pe.PowerSpectrum(fs=32, band=(4, 8))
+        actual = pe.compute_statistic(x, spectrum)
+        np.testing.assert_array_equal(actual.outcomes, [4, 5, 6, 7, 8])
+        result = pe.multiscale(x, measure=pe.Measure(spectrum, pe.shannon), scales=[1, 2], diagnostics=True)
+        np.testing.assert_array_equal(result.statistics[1].outcomes, [4, 5, 6, 7, 8])
+        welch = pe.PowerSpectrum(fs=32, method="welch", nperseg=8)
+        np.testing.assert_array_equal(pe.compute_statistic(x, welch).outcomes, [0, 4, 8, 12, 16])
+
+    def test_spectral_entropy_at_unresolvable_frequency_spacing(self):
+        x = [0, 1, 0, 0]
+        self.assertEqual(pe.spectral_entropy(x, fs=math.ulp(0.0)), pe.spectral_entropy(x))
+
+    def test_detrending_removes_large_offsets(self):
+        x = np.array([0, 2, 4, 0, 4, 2, 2, 4])
+        for options in ({}, {"method": "welch", "nperseg": 4}):
+            expected = pe.spectral_entropy(x, **options)
+            for recorded in (x + 1e16, x - 1e16, x + 2**62):
+                with self.subTest(options=options, offset=recorded[0]):
+                    self.assertAlmostEqual(pe.spectral_entropy(recorded, **options), expected, places=13)
+
     def test_sampling_rate_does_not_change_relative_power(self):
         x = [1.0, 0.0, 0.0, 0.0]
         self.assertEqual(pe.spectral_entropy(x, fs=1e308), pe.spectral_entropy(x))

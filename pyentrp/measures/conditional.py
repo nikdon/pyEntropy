@@ -6,7 +6,6 @@
 from __future__ import annotations
 
 import math
-import operator
 from typing import SupportsIndex
 
 import numpy as np
@@ -42,8 +41,14 @@ def extend_patterns(labels: IntArray, length: int, target: int) -> tuple[IntArra
     """
     while length < target:
         shift = min(length, target - length)
-        pairs = labels[:-shift] * (int(labels.max()) + 1) + labels[shift:]
-        labels = np.unique(pairs, return_inverse=True)[1].ravel()
+        radix = int(labels.max()) + 1
+        pairs = labels[:-shift] * radix + labels[shift:]
+        if radix * radix <= pairs.size:
+            # Compact in key order, using at most one counter per window.
+            observed = np.bincount(pairs) != 0
+            labels = np.cumsum(observed, dtype=np.intp)[pairs] - 1
+        else:
+            labels = np.unique(pairs, return_inverse=True)[1].ravel()
         length += shift
     return labels, np.bincount(labels)
 
@@ -57,12 +62,21 @@ def _hopeless_lengths(counts: IntArray, remaining: int, e_first: float, best: fl
     occurs once stays unique when extended, so at most one singleton is lost per length as well.
 
     """
-    lost = np.arange(1, remaining + 1)
-    windows = counts.sum() - lost
-    drop = np.log(windows + 1) - windows / (windows + 1) * np.log(windows)
-    bound = (np.count_nonzero(counts == 1) - lost) / windows * e_first - drop
-    # the bound decreases with the length; the margin covers rounding
-    return operator.index(np.count_nonzero(bound > best + 1e-9))
+    singletons = np.count_nonzero(counts == 1)
+    n_windows = int(counts.sum())
+    # The bound decreases as windows are lost. Past the singleton count it is nonpositive.
+    low, high = 0, min(remaining, singletons)
+    threshold = best + 1e-9
+    while low < high:
+        lost = (low + high + 1) // 2
+        windows = n_windows - lost
+        drop = math.log1p(1 / windows) + math.log(windows) / (windows + 1)
+        bound = (singletons - lost) / windows * e_first - drop
+        if bound > threshold:
+            low = lost
+        else:
+            high = lost - 1
+    return low
 
 
 def corrected_conditional_entropy(

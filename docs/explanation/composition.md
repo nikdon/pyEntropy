@@ -110,7 +110,8 @@ can pass a function of your own where the library offers none.
 Refined composite analysis combines the values of a statistic on several coarse-grained series before it applies the
 functional. What "combine" means depends on the value: counts of template matches are added, and pattern distributions
 are averaged. The function that does it takes the list of values and returns one value. Every statistic of the library
-that works with the refined method has a usual one. Pass another one, or one for your own statistic, as `pool=` of
+that works with the refined method has a usual one. The default keeps the original statistic when only one offset
+is usable, including at scale 1. Pass another one, or one for your own statistic, as `pool=` of
 {func}`~pyentrp.refined_composite_multiscale`.
 
 Averaging the estimates, averaging the distributions and adding the counts are different operations. Take two series
@@ -165,7 +166,9 @@ for statistic in (pe.TemplateMatching(), derived):
 [2.2  2.27 2.09 2.13 2.55]
 ```
 
-A plain function of a series needs no `fit`. It is applied to each derived series on its own.
+A plain function of a series needs no `fit`. It is applied to each derived series on its own. For a statistic with
+both `fit` and `__call__`, `Measure` and `compute_statistic` use `fit`. Passing the object as `func=` calls it
+directly on each derived series.
 
 ## Measures are values
 

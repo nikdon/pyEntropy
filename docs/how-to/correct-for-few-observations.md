@@ -71,15 +71,17 @@ true value. They do not agree with each other. The example favors `james_stein`,
 toward the uniform distribution, which is the true distribution here. Chao-Shen overshoots: its mean is above the true
 value, and its result for this one series is above the largest possible entropy. State which estimator you used.
 
-Each of these measures works with the multiscale functions. For normalized values, pass `normalize=True` to `shannon`
+Each of these measures works with the multiscale functions. In refined composite analysis, use `pool=pe.pooled_counts`
+to retain observation counts across offsets. For normalized values, pass `normalize=True` to `shannon`
 after `additive_smoothing` or `james_stein`. `miller_madow` and `chao_shen` return bits, which you can divide by log2 of
 the number of outcomes.
 
 ## Pooling
 
-By default, the values of pattern statistics are pooled with {func}`~pyentrp.mean_distribution`, which averages
-probabilities and keeps no counts. Any of the four functions after it raises `ValueError`. For
-{func}`~pyentrp.refined_composite_multiscale`, pool the counts instead:
+The default pool for pattern statistics, {func}`~pyentrp.mean_distribution`, averages probabilities across offsets.
+Those averaged probabilities lack the observation counts these estimators use. When only one offset is usable, the
+default keeps its original counts. To use a count-based estimator across all scales in
+{func}`~pyentrp.refined_composite_multiscale`, pass {func}`~pyentrp.pooled_counts`:
 
 ```{testcode}
 x = np.random.default_rng(42).standard_normal(300)

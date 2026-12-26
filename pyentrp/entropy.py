@@ -16,8 +16,7 @@ Version 3 behavior applies in the following cases, mostly degenerate input for w
 - `shannon_entropy` raises ValueError for an empty series (2.x returned -0.0) and TypeError for a set or another
   object that is not a sequence. It counts all values of a multidimensional array and the characters of bytes.
 - `time_delay_embedding` and `util_pattern_space` raise ValueError for a dimension or delay below 1.
-- `util_granulate_time_series` returns float64 also for float32 input, and like the multiscale functions raises
-  ValueError for a series that is not one-dimensional.
+- `util_granulate_time_series` and the multiscale functions raise ValueError for a series that is not one-dimensional.
 """
 
 from __future__ import annotations
@@ -82,9 +81,9 @@ def _integer(name: str, value: int, minimum: int) -> int:
     return check_integer(name, value, minimum)
 
 
-def _series(time_series: ArrayLike) -> NDArray[np.float64]:
-    """Return a 1D float array. NaN is allowed: it matches nothing."""
-    x = np.asarray(time_series, dtype=float)
+def _series(time_series: ArrayLike) -> NDArray[Any]:
+    """Return a 1D array in its original dtype. NaN is allowed here: it matches nothing."""
+    x = np.asarray(time_series)
     if x.ndim != 1:
         raise ValueError("time_series must be a 1D array.")
     return x
@@ -99,13 +98,24 @@ def _scales(largest: int) -> range:
     return range(1, check_integer("scale", largest, 0) + 1)
 
 
-def _sample_entropies(x: NDArray[np.float64], sample_length: int, tolerance: float) -> NDArray[np.float64]:
+def _sample_entropies(x: NDArray[Any], sample_length: int, tolerance: float) -> NDArray[np.float64]:
     counts = count_template_matches(x, check_integer("sample_length", sample_length, 1), tolerance)
     return -np.log(counts[1:] / counts[:-1])
 
 
-def _coarse_sample_entropy(x: NDArray[np.float64], scale: int, sample_length: int, tolerance: float) -> float:
-    return _sample_entropies(pe.coarse_grain(x, scale=scale), sample_length, tolerance)[-1]
+def _coarse_means(x: NDArray[Any], scale: int) -> NDArray[np.floating[Any]]:
+    """Keep the legacy rounding of block means in the input floating-point dtype."""
+    if x.dtype.kind == "f" and x.dtype.itemsize != np.dtype(float).itemsize:
+        scale = check_integer("scale", scale, 1)
+        if not np.isfinite(x).all():
+            raise ValueError("time_series must contain only finite values.")
+        n_blocks = len(x) // scale
+        return x[: n_blocks * scale].reshape(n_blocks, scale).mean(axis=1)
+    return pe.coarse_grain(x, scale=scale)
+
+
+def _coarse_sample_entropy(x: NDArray[Any], scale: int, sample_length: int, tolerance: float) -> float:
+    return _sample_entropies(_coarse_means(x, scale), sample_length, tolerance)[-1]
 
 
 @_deprecated("pe.time_delay_embedding(x, m=embedding_dimension, delay=delay)")
@@ -125,9 +135,9 @@ def util_pattern_space(time_series: ArrayLike, lag: int, dim: int) -> NDArray[np
 
 
 @_deprecated("pe.coarse_grain(x, scale=scale)")
-def util_granulate_time_series(time_series: ArrayLike, scale: int) -> NDArray[np.float64]:
-    """Return the means of the non-overlapping blocks of `scale` samples, as a new float array."""
-    return pe.coarse_grain(time_series, scale=scale)
+def util_granulate_time_series(time_series: ArrayLike, scale: int) -> NDArray[np.floating[Any]]:
+    """Return the means of non-overlapping blocks, preserving the input floating-point dtype."""
+    return _coarse_means(_series(time_series), scale)
 
 
 @_deprecated("pe.shannon_entropy(x)")
@@ -178,8 +188,9 @@ def permutation_entropy(time_series: ArrayLike, order: int = 3, delay: int = 1, 
 )
 def multiscale_permutation_entropy(time_series: ArrayLike, m: int, delay: int, scale: int) -> NDArray[np.float64]:
     """Return the permutation entropy of order `m` of the coarse-grained series at the scales 1 to `scale`."""
+    x = _series(time_series)
     return np.array(
-        [pe.permutation_entropy(pe.coarse_grain(time_series, scale=k), order=m, delay=delay) for k in _scales(scale)],
+        [pe.permutation_entropy(_coarse_means(x, k), order=m, delay=delay) for k in _scales(scale)],
         dtype=float,
     )
 

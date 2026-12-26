@@ -14,8 +14,9 @@ from typing import Literal, SupportsIndex, get_args
 import numpy as np
 from numpy.typing import ArrayLike  # noqa: TC002 - resolve annotations at runtime
 
+from pyentrp._common.signal import as_float_without_integer_offset
 from pyentrp._common.validation import FloatArray, Series, check_choice, check_integer, validate_series
-from pyentrp.measure import DerivedSeries, readonly
+from pyentrp.measure import DerivedSeries, Kind, readonly
 
 CoarseGraining = Literal["mean", "variance"]
 
@@ -52,7 +53,7 @@ def coarse_grain(time_series: ArrayLike, *, scale: SupportsIndex, method: Coarse
     array([2., 2.])
 
     """
-    x = validate_series(time_series)
+    x = validate_series(time_series, keep_integer=True)
     check_choice("method", method, get_args(CoarseGraining))
     scale = check_integer("scale", scale, 2 if method == "variance" else 1)
     return np.array(_coarse(x, scale, method), dtype=np.float64)
@@ -68,7 +69,7 @@ def _coarse(x: Series, scale: int, method: CoarseGraining) -> Series:
     with np.errstate(over="ignore", invalid="ignore"):
         if variance:
             # The rounded mean of a constant block would leave a spurious variance; differences are exactly 0.
-            differences = blocks.astype(float, copy=False)
+            differences = as_float_without_integer_offset(blocks)
             result = np.var(differences - differences[:, :1], axis=1, ddof=1)
         else:
             result = np.mean(blocks, axis=1)
@@ -114,6 +115,7 @@ class Grid:
 
     coordinates: tuple[int, ...]
     unit: Literal["scale", "level"]
+    kinds: tuple[Kind, ...]
     cells: Callable[[Series, int], Iterator[Cell]]  # takes the series and the shortest length that can be computed on
 
 
@@ -136,7 +138,8 @@ def scale_grid(scales: Sequence[SupportsIndex], method: CoarseGraining, offsets:
     """Return the grid of the coarse-grained series at each scale, with the wanted offsets."""
     check_choice("coarse_graining", method, get_args(CoarseGraining))
     grid = _check_scales(scales)
-    return Grid(grid, "scale", partial(_scale_cells, grid, method, offsets))
+    kinds = () if method == "variance" and grid == (1,) else (method,)
+    return Grid(grid, "scale", kinds, partial(_scale_cells, grid, method, offsets))
 
 
 def _scale_cells(
@@ -164,7 +167,8 @@ def _offset_series(x: Series, scale: int, method: CoarseGraining, offsets: int) 
 def tree_grid(depth: SupportsIndex) -> Grid:
     """Return the grid of the nodes of the hierarchical tree with `depth` levels."""
     levels = check_integer("depth", depth, 1)
-    return Grid(tuple(range((1 << levels) - 1)), "level", partial(_tree_cells, levels))
+    kinds = ("mean", "difference") if levels > 1 else ("mean",)
+    return Grid(tuple(range((1 << levels) - 1)), "level", kinds, partial(_tree_cells, levels))
 
 
 def _tree_cells(depth: int, x: Series, min_length: int) -> Iterator[Cell]:
