@@ -1,18 +1,17 @@
-"""How often does each outcome occur?
+"""Distributions of outcomes and functions of them.
 
-A statistic such as `OrdinalPatterns` computes a `Distribution` from a series, here that of its ordinal patterns. An
-information measure turns it into a number, and an estimator into another distribution. The statistics are in
-`pyentrp.measures`.
+A statistic such as `OrdinalPatterns` in `pyentrp.measures` computes a `Distribution` from a series. Information
+measures turn a distribution into a number. Estimators for few observations return a distribution or an entropy.
 
 - ``distribution.py``: `Distribution`, the counts, weights or probabilities of outcomes.
-- ``patterns.py``: the patterns of the windows of a series, and `PatternSequence`, their order in time.
+- ``patterns.py``: patterns of the windows of a series, and `PatternSequence`, their order in time.
 - ``information.py``: entropies and other functions of a distribution.
-- ``estimators.py``: probability and entropy estimators for few observations.
-- ``pooling.py``: one distribution from the distributions of several series.
+- ``estimators.py``: estimators of probabilities and entropy for few observations.
+- ``pooling.py``: one distribution from those of several series.
 
-Start with ``distribution.py``. To add a function of a distribution, write it like those of ``information.py``. To
-build a statistic of patterns, use `window_codes` and `pattern_distribution` of ``patterns.py``.
-"""  # noqa: D400 - the question that the package answers
+Read ``distribution.py`` first. Write a new function of a distribution like `shannon` in ``information.py``. Build a
+statistic of patterns with `window_codes` and `pattern_distribution` from ``patterns.py``.
+"""
 
 from .distribution import Distribution
 from .estimators import additive_smoothing, chao_shen, james_stein, miller_madow
