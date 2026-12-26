@@ -62,7 +62,12 @@ def _deprecated(replacement: str, note: str = "") -> Callable[[Callable[P, R]], 
 
 
 def _series(time_series: ArrayLike) -> NDArray[Any]:
-    """Return a 1D array in its original dtype. NaN is allowed here: it matches nothing."""
+    """Return a 1D array in its original dtype.
+
+    NaN passes this check. `sample_entropy` allows it, because it matches nothing, and the functions that coarse-grain
+    the series reject it.
+
+    """
     x = np.asarray(time_series)
     if x.ndim != 1:
         raise ValueError("time_series must be a 1D array.")
