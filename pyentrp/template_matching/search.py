@@ -172,7 +172,7 @@ def band_blocks(first: FloatArray, tolerance: float, block_size: int = 64) -> Ba
     """
     n_win = len(first)
     # a superset of the band: the slack covers rounding in first + tolerance, the exact test decides
-    slack = 4 * np.finfo(float).eps * (np.max(np.abs(first)) + tolerance)
+    slack = 4 * np.finfo(float).eps * (float(np.max(np.abs(first))) + tolerance)
     band_end = np.searchsorted(first, first + (tolerance + slack), side="right")
     starts = np.arange(0, n_win - 1, block_size)
     stops = np.minimum(starts + block_size, n_win - 1)

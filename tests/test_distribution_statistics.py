@@ -113,7 +113,7 @@ class TestCompositions(unittest.TestCase):
 class TestOutcomes(unittest.TestCase):
     def test_wide_embedding_keeps_one_outcome_per_column(self):
         d = pe.compute_statistic(X[:6], pe.SingularSpectrum(m=5))
-        assert d.weights is not None
+        self.assertIsNotNone(d.weights)
         self.assertEqual((d.total_outcomes, len(d.weights)), (5, 5))
         self.assertTrue(np.all(d.weights[2:] == 0))
 
@@ -130,10 +130,10 @@ class TestOutcomes(unittest.TestCase):
         """Patterns too long for an integer id keep outcomes that different series share."""
         statistic = pe.SlopePatterns(m=40)
         a, b = pe.compute_statistic(X, statistic), pe.compute_statistic(X[::-1], statistic)
-        assert a.outcomes is not None
+        self.assertIsNotNone(a.outcomes)
         self.assertEqual(a.outcomes.shape[1], 39)
         pool = statistic.fit(X).pool
-        assert pool is not None
+        self.assertIsNotNone(pool)
         self.assertAlmostEqual(pe.shannon(pool([a, a])), pe.shannon(a), places=12)
         self.assertEqual(pool([a, b]).total_outcomes, 5**39)
 
@@ -154,8 +154,8 @@ class TestDerivedSeries(unittest.TestCase):
         mean = bound.compute(pe.DerivedSeries(X[::2], 2, "mean"))
         difference = bound.compute(pe.DerivedSeries(X[::2], 2, "difference"))
         variances = [bound.compute(pe.DerivedSeries(X[j::2] ** 2, 2, "variance", j)) for j in range(2)]
-        assert isinstance(original, tuple)
-        assert isinstance(difference.outcome_space, tuple)
+        self.assertIsInstance(original, tuple)
+        self.assertIsInstance(difference.outcome_space, tuple)
         self.assertEqual(mean.outcome_space, original)
         self.assertEqual(difference.outcome_space[-2:], (0.0, original[-1]))
         self.assertEqual(variances[0].outcome_space, variances[1].outcome_space)

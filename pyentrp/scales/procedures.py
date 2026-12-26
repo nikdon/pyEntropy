@@ -17,7 +17,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, replace
-from typing import Any, Generic, Literal, SupportsFloat, SupportsIndex, TypeVar, overload
+from typing import Any, Generic, Literal, SupportsFloat, SupportsIndex, TypeVar, cast, overload
 
 import numpy as np
 from numpy.typing import ArrayLike  # noqa: TC002 - resolve annotations at runtime
@@ -63,6 +63,13 @@ def _mean(values: list[float]) -> float:
     return total
 
 
+def _require_pool(fitted: FittedStatistic[S]) -> _Pool[S]:
+    """Return the pooling function of a fitted statistic. Raise TypeError if it has none."""
+    if fitted.pool is None:
+        raise TypeError("The values of this statistic have no usual way to be pooled. Pass a function as pool=.")
+    return fitted.pool
+
+
 @dataclass(frozen=True, slots=True)
 class _PoolingStatistic(Generic[S]):
     """A statistic whose fitted form has a pooling function: the given one, or else the usual one of the statistic."""
@@ -74,9 +81,7 @@ class _PoolingStatistic(Generic[S]):
         fitted = fit_statistic(self.statistic, original)
         if self.pool is not None:
             return replace(fitted, pool=self.pool)
-        pool = fitted.pool
-        if pool is None:
-            raise TypeError("The values of this statistic have no usual way to be pooled. Pass a function as pool=.")
+        pool = _require_pool(fitted)
 
         def combine(parts: Sequence[S]) -> S:
             return parts[0] if len(parts) == 1 else pool(parts)
@@ -86,7 +91,7 @@ class _PoolingStatistic(Generic[S]):
 
 def _pooled(measure: Measure[S, R], fitted: FittedStatistic[S], series: Iterable[DerivedSeries]) -> _Result:
     """Pool the values of the statistic of the series that hold enough data, and apply the functional to the result."""
-    assert fitted.pool is not None  # from _PoolingStatistic
+    pool = _require_pool(fitted)  # _PoolingStatistic.fit has set it
     statistics: list[S] = []
     failure = None
     for derived in series:
@@ -96,7 +101,7 @@ def _pooled(measure: Measure[S, R], fitted: FittedStatistic[S], series: Iterable
             failure = error
     if failure is not None and not statistics:
         raise failure
-    statistic = fitted.pool(statistics)
+    statistic = pool(statistics)
     return statistic, measure.value(statistic)
 
 
@@ -105,7 +110,8 @@ def _pooled(measure: Measure[S, R], fitted: FittedStatistic[S], series: Iterable
 
 def _status(statistic: Any) -> str:
     if type(statistic) is tuple:
-        return next((status for status in map(_status, statistic) if status != "ok"), "ok")
+        parts = cast("tuple[Any, ...]", statistic)
+        return next((status for status in map(_status, parts) if status != "ok"), "ok")
     return getattr(statistic, "status", "ok")
 
 

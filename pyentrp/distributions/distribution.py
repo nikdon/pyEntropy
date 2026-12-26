@@ -11,12 +11,23 @@ import math
 import operator
 from collections.abc import Callable  # noqa: TC003 - runtime annotation
 from dataclasses import dataclass
-from typing import Any, Literal, SupportsIndex
+from typing import TYPE_CHECKING, Any, Literal, SupportsIndex, cast
 
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
 
-from pyentrp._common.validation import FloatArray, IntArray, check_integer, freeze
+from pyentrp._common.validation import (
+    FloatArray,
+    IntArray,
+    all_uint64,
+    check_integer,
+    freeze,
+    is_integer,
+    is_list_or_tuple,
+)
+
+if TYPE_CHECKING:
+    from collections.abc import Sequence
 
 # Largest number of outcomes (such as order!) held in a dense array: patterns are counted with np.bincount up to here,
 # and with np.unique above, and the probability estimators list every outcome only up to here.
@@ -106,12 +117,10 @@ class Distribution:
     ) -> Distribution:
         """Construct from nonnegative integer counts of observations."""
         values = np.array(counts, copy=True)
-        if isinstance(counts, (list, tuple)) and values.ndim == 1:
+        if is_list_or_tuple(counts) and values.ndim == 1:
             if values.size == 0:
                 values = values.astype(np.int64)
-            elif values.dtype.kind not in "iu" and all(
-                isinstance(count, (int, np.integer)) and 0 <= int(count) < 2**64 for count in counts
-            ):
+            elif values.dtype.kind not in "iu" and all_uint64(cast("Sequence[object]", counts)):
                 values = np.asarray(counts, dtype=np.uint64)
         if values.dtype.kind not in "iu":
             raise TypeError("counts must be integers.")
@@ -231,9 +240,9 @@ def _outcome_array(outcomes: ArrayLike) -> Outcomes:
     result = np.array(outcomes, copy=True)
     if not isinstance(outcomes, np.ndarray) and result.dtype.kind == "f":
         original = np.asarray(outcomes, dtype=object)
-        if all(isinstance(value, (int, np.integer)) and 0 <= int(value) < 2**64 for value in original.flat):
+        if all_uint64(original.flat):
             result = np.asarray(outcomes, dtype=np.uint64)
-        elif any(isinstance(value, (int, np.integer)) and int(float(value)) != value for value in original.flat):
+        elif any(is_integer(value) and int(float(value)) != value for value in original.flat):
             raise ValueError("Outcome labels must share a dtype that preserves their exact values.")
     return result
 

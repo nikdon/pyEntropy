@@ -189,7 +189,7 @@ class Measure(Generic[S, R]):
         if isinstance(statistic, type) or not (callable(statistic) or callable(getattr(statistic, "fit", None))):
             raise TypeError("statistic must be a function of a series or an object with a fit method.")
         if isinstance(functional, Mapping):
-            functional = dict(functional)
+            functional = dict(cast("Mapping[str, Callable[[S], SupportsFloat]]", functional))
             if not functional or not all(isinstance(name, str) and callable(f) for name, f in functional.items()):
                 raise TypeError("functional must map at least one name to a function of the value of the statistic.")
         elif not callable(functional):
@@ -199,13 +199,22 @@ class Measure(Generic[S, R]):
     @property
     def names(self) -> tuple[str, ...] | None:
         """The names of the results, or None if the result is one number."""
-        return tuple(self.functional) if isinstance(self.functional, Mapping) else None
+        named = self._named_functionals()
+        return None if named is None else tuple(named)
+
+    def _named_functionals(self) -> Mapping[str, Callable[[S], SupportsFloat]] | None:
+        """Return the functions by name, or None if the functional is one function."""
+        functional: object = self.functional
+        if isinstance(functional, Mapping):
+            return cast("Mapping[str, Callable[[S], SupportsFloat]]", functional)
+        return None
 
     def value(self, statistic: S) -> R:
         """Apply the functional to a value of the statistic that was computed before."""
-        if isinstance(self.functional, Mapping):
-            return cast("R", {name: as_scalar(function(statistic)) for name, function in self.functional.items()})
-        return cast("R", as_scalar(self.functional(statistic)))
+        named = self._named_functionals()
+        if named is not None:
+            return cast("R", {name: as_scalar(function(statistic)) for name, function in named.items()})
+        return cast("R", as_scalar(cast("Callable[[S], SupportsFloat]", self.functional)(statistic)))
 
     @overload
     def __call__(self, time_series: ArrayLike, *, axis: None = None) -> R: ...

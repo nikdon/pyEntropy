@@ -45,7 +45,7 @@ jobs:
     - name: Check before publishing
       run: |
         poetry run ruff check . --no-fix
-        poetry run pyrefly check
+        poetry run pyright
         poetry run python -m unittest discover
     - name: Build
       run: poetry build

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+import operator
 from typing import SupportsFloat, SupportsIndex
 
 import numpy as np
@@ -56,7 +57,7 @@ def _similar_pairs(units: FloatArray, tolerance: float) -> int:
                     np.hypot(chord, u[left] - sign * u[right], out=chord)
                 hit[i, j] = chord >= match_limit if antipodal else chord <= match_limit
         hit[:, :rows] &= LATER[:rows, :rows]
-        similar += np.count_nonzero(hit)
+        similar += operator.index(np.count_nonzero(hit))
     return similar
 
 

@@ -82,12 +82,12 @@ def _sum_by_outcome(
     values = np.concatenate([m for part, m in zip(parts, values_by_part, strict=True) if part.outcomes is not None])
     size = parts[0].total_outcomes
     if dense:
-        assert size is not None  # dense parts know their total_outcomes, and all parts share it
+        n_outcomes = len(dense[0])  # a dense array has one entry for each outcome, and all parts share the number
         if len(outcomes) and (
-            outcomes.ndim != 1 or outcomes.dtype.kind not in "iu" or outcomes.min() < 0 or outcomes.max() >= size
+            outcomes.ndim != 1 or outcomes.dtype.kind not in "iu" or outcomes.min() < 0 or outcomes.max() >= n_outcomes
         ):
             raise ValueError("The labels of the sparse outcomes do not match the dense integer outcomes.")
-        return None, _sum_at(outcomes.astype(np.intp), values, size) + np.sum(dense, axis=0, dtype=dtype)
+        return None, _sum_at(outcomes.astype(np.intp), values, n_outcomes) + np.sum(dense, axis=0, dtype=dtype)
     outcomes, index = np.unique(outcomes, axis=0 if outcomes.ndim == 2 else None, return_inverse=True)
     if size is not None and len(outcomes) > size:
         raise ValueError("The combined outcomes exceed the declared total_outcomes.")
@@ -122,7 +122,7 @@ def mean_distribution(parts: Sequence[Distribution]) -> Distribution:
     pool = defined or parts
     outcomes, p = _sum_by_outcome(pool, [part._probabilities for part in pool])
     if len(defined) > 1:
-        p /= len(defined)
+        np.divide(p, len(defined), out=p)
     observed = operator.index(np.count_nonzero(p)) if defined else max(part.observed_outcomes for part in parts)
     return Distribution._from_owned(p, "probabilities", outcomes, first.total_outcomes, observed, first.outcome_space)
 

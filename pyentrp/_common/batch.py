@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Any, SupportsFloat, SupportsIndex
+from typing import Any, SupportsFloat, SupportsIndex, cast
 
 import numpy as np
 from numpy.typing import ArrayLike, NDArray  # noqa: TC002 - resolve annotations at runtime
@@ -33,7 +33,8 @@ def as_scalar(value: SupportsFloat) -> float:
     """Return a real number as a float. Reject an array with one or more dimensions, even if it has one element."""
     if isinstance(value, np.ndarray) and value.ndim:
         raise TypeError("A measure must end with a function that returns one real number.")
-    return float(value)
+    # the check above narrows the type of value to an array of an unknown dtype
+    return float(cast("SupportsFloat", value))
 
 
 def empty_values(shape: tuple[int, ...], names: tuple[str, ...] | None) -> FloatArray | Features:

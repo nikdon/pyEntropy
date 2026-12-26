@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+import operator
 from typing import SupportsIndex
 
 import numpy as np
@@ -60,7 +61,7 @@ def _hopeless_lengths(counts: IntArray, remaining: int, e_first: float, best: fl
     occurs once stays unique when extended, so at most one singleton is lost per length as well.
 
     """
-    singletons = np.count_nonzero(counts == 1)
+    singletons = operator.index(np.count_nonzero(counts == 1))
     n_windows = int(counts.sum())
     # The bound decreases as windows are lost. Past the singleton count it is nonpositive.
     low, high = 0, min(remaining, singletons)

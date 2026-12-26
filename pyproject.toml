@@ -61,7 +61,7 @@ commitizen = ">=4.19.0,<5.0.0"
 coverage = {version = "^7.10.7", extras = ["toml"]}
 pre-commit = ">=3.3.2,<5.0.0"
 ruff = ">=0.17.8,<0.17.9"
-pyrefly = "1.5.3"
+pyright = { version = "1.1.414", extras = ["nodejs"] }
 
 [tool.poetry.group.docs]
 optional = true
@@ -87,15 +87,14 @@ version_files = [
 requires = ["poetry-core"]
 build-backend = "poetry.core.masonry.api"
 
-[tool.pyrefly]
-project-includes = ["pyentrp"]
-python-version = "3.11"
-preset = "strict"
-min-severity = "warn"
-
-[tool.pyrefly.errors]
-# typing.override needs Python 3.12
-missing-override-decorator = false
+[tool.pyright]
+include = ["pyentrp"]
+# no pythonVersion: the stubs of NumPy 2.5 need Python 3.12 syntax. CI runs pyright on every supported version
+typeCheckingMode = "strict"
+# the package calls its own private names across modules
+reportPrivateUsage = false
+# public functions check their arguments at run time, for callers that do not use a type checker
+reportUnnecessaryIsInstance = false
 
 [tool.coverage.report]
 show_missing = true
@@ -149,6 +148,8 @@ select = [
   "NPY",
   # pydocstyle
   "D",
+  # flake8-bandit: no assert, because python -O removes it
+  "S101",
 ]
 ignore = [
   "D100", "D104",

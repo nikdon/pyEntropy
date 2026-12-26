@@ -14,7 +14,7 @@ CI runs the following checks:
 
 ```bash
 poetry run ruff format --check . && poetry run ruff check . --no-fix
-poetry run pyrefly check
+poetry run pyright
 poetry run python -m unittest discover
 poetry run sphinx-build -W -b doctest docs docs/_build/doctest
 poetry run sphinx-build -W -b html docs docs/_build/html

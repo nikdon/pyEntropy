@@ -21,7 +21,7 @@ from pyentrp.distributions.distribution import BINCOUNT_MAX_PATTERNS, Distributi
 from pyentrp.distributions.information import shannon
 
 
-def _observations(distribution: Distribution) -> tuple[FloatArray, float]:
+def observations(distribution: Distribution) -> tuple[FloatArray, float]:
     """Return the counts as floats and their total N."""
     if distribution.counts is None:
         raise ValueError(f"This estimator needs observation counts, not {distribution.kind}.")
@@ -93,7 +93,7 @@ def additive_smoothing(distribution: Distribution, *, pseudocount: SupportsFloat
     c = float(pseudocount)
     if not (c > 0 and math.isfinite(c)):
         raise ValueError("pseudocount must be a finite number > 0.")
-    counts, total = _observations(distribution)
+    counts, total = observations(distribution)
     counts, outcomes = _over_all_outcomes(distribution, counts)
     return _estimated(distribution, (counts + c) / (total + c * len(counts)), outcomes)
 
@@ -129,7 +129,7 @@ def james_stein(distribution: Distribution) -> Distribution:
            1469-1484.
 
     """
-    counts, total = _observations(distribution)
+    counts, total = observations(distribution)
     counts, outcomes = _over_all_outcomes(distribution, counts)
     frequencies = counts / total
     uniform = 1 / len(counts)
@@ -169,7 +169,7 @@ def miller_madow(distribution: Distribution) -> float:
            Theory in Psychology (pp. 95-100). Free Press.
 
     """
-    _, total = _observations(distribution)
+    _, total = observations(distribution)
     return shannon(distribution) + (distribution.support_size - 1) / (2 * total * math.log(2))
 
 
@@ -202,7 +202,7 @@ def chao_shen(distribution: Distribution) -> float:
            are unseen species in sample. Environmental and Ecological Statistics, 10, 429-443.
 
     """
-    counts, total = _observations(distribution)
+    counts, total = observations(distribution)
     counts = counts[counts > 0]
     singletons = np.count_nonzero(counts == 1)
     if singletons == total:

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import operator
 from collections.abc import Iterator  # noqa: TC003 - runtime annotation
 from typing import Literal, SupportsFloat, SupportsIndex, get_args
 
@@ -73,8 +74,8 @@ def range_pair_counts(x: FloatArray, m: int, tolerance: float) -> tuple[int, int
     """Return the number of matching pairs among the first n - m templates, for m and m + 1 values (RangeEn-B)."""
     b = a = 0
     for _start, match_m, match_m1 in range_match_blocks(x, m, tolerance):
-        b += np.count_nonzero(match_m[: match_m1.shape[0], : match_m1.shape[1]])
-        a += np.count_nonzero(match_m1)
+        b += operator.index(np.count_nonzero(match_m[: match_m1.shape[0], : match_m1.shape[1]]))
+        a += operator.index(np.count_nonzero(match_m1))
     return b, a
 
 

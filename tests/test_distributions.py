@@ -54,7 +54,6 @@ class DistributionTests(unittest.TestCase):
         d = Distribution.from_counts(counts, outcomes=labels)
         self.assertIsNotNone(d.counts)
         self.assertIsNotNone(d.outcomes)
-        assert d.counts is not None and d.outcomes is not None
         self.assertTrue(counts.flags.writeable)
         self.assertTrue(labels.flags.writeable)
         counts[0] = 0
@@ -168,7 +167,7 @@ class DistributionTests(unittest.TestCase):
             jensen_shannon_complexity,
             disequilibrium,
         ):
-            assert method is not None
+            self.assertIsNotNone(method)
             self.assertTrue(get_type_hints(method))
 
 
@@ -194,14 +193,14 @@ class PatternStatisticTests(unittest.TestCase):
         x = np.random.default_rng(42).standard_normal(100)
         ordinal = compute_statistic(x, OrdinalPatterns(order=20))
         self.assertEqual(ordinal.total_outcomes, math.factorial(20))
-        assert ordinal.outcomes is not None
+        self.assertIsNotNone(ordinal.outcomes)
         self.assertLessEqual(len(ordinal.outcomes), 81)
         self.assertAlmostEqual(jensen_shannon_complexity(ordinal), statistical_complexity(x, order=20))
         dispersion = DispersionPatterns(m=60, mapping="linear").encode(x)
         self.assertEqual(dispersion.codes.shape, (41, 60))
         d = dispersion.distribution()
         self.assertEqual(d.total_outcomes, 3**60)
-        assert d.outcomes is not None
+        self.assertIsNotNone(d.outcomes)
         self.assertEqual(d.outcomes.shape[1], 60)
         self.assertAlmostEqual(disequilibrium(d), reverse_dispersion_entropy(x, m=60, mapping="linear"))
 
@@ -261,7 +260,7 @@ class PatternStatisticTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 invalid()
         with self.assertRaises(TypeError):
-            OrdinalPatterns(order=2.5)  # pyrefly: ignore[bad-argument-type]
+            OrdinalPatterns(order=2.5)
 
     def test_refined_ordinal_weights_the_offsets_equally(self) -> None:
         x = np.random.default_rng(140).normal(size=128)

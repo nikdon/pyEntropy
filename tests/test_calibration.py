@@ -33,13 +33,13 @@ class TestMatchingStatistics(unittest.TestCase):
     def test_distribution_entropy_is_the_entropy_of_the_distance_histogram(self):
         histogram = pe.compute_statistic(X, pe.DistanceHistogram(bins=16))
         self.assertEqual(histogram.total_outcomes, 16)
-        assert histogram.counts is not None
+        self.assertIsNotNone(histogram.counts)
         self.assertEqual(histogram.counts.sum(), 255 * 254 // 2)
         self.assertEqual(pe.shannon(histogram, normalize=True), pe.distribution_entropy(X, bins=16))
 
     def test_equal_distances_share_one_bin(self):
         histogram = pe.compute_statistic(np.ones(8), pe.DistanceHistogram(bins=16))
-        assert histogram.counts is not None
+        self.assertIsNotNone(histogram.counts)
         self.assertEqual((histogram.total_outcomes, np.count_nonzero(histogram.counts)), (16, 1))
         self.assertEqual(pe.distribution_entropy(np.ones(8), bins=16), 0.0)
 

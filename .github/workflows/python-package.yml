@@ -47,8 +47,8 @@ jobs:
       run: poetry run ruff format . --check --diff
     - name: Lint with ruff
       run: poetry run ruff check . --no-fix
-    - name: Type check with pyrefly
-      run: poetry run pyrefly check
+    - name: Type check with pyright
+      run: poetry run pyright
     - name: Test with coverage
       run: |
         poetry run coverage run -m unittest discover

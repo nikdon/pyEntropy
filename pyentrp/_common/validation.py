@@ -11,13 +11,13 @@ import operator
 import os
 import sys
 import warnings
-from typing import TYPE_CHECKING, Any, Literal, SupportsFloat, SupportsIndex, TypeVar, overload
+from typing import TYPE_CHECKING, Any, Literal, SupportsFloat, SupportsIndex, TypeGuard, TypeVar, cast, overload
 
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
 
 if TYPE_CHECKING:
-    from collections.abc import Collection
+    from collections.abc import Collection, Iterable
 
 
 FloatArray = NDArray[np.float64]
@@ -80,7 +80,7 @@ def check_integer(name: str, value: SupportsIndex, minimum: int, maximum: int | 
     """
     # operator.index would read True as 1
     if isinstance(value, (bool, np.bool_)) or not hasattr(value, "__index__"):
-        raise TypeError(f"{name} must be an integer, got {type(value).__name__}.")
+        raise TypeError(f"{name} must be an integer, got {type(cast('object', value)).__name__}.")
     value = operator.index(value)
     if value < minimum:
         raise ValueError(f"{name} must be an integer >= {minimum}.")
@@ -95,12 +95,26 @@ def check_choice(name: str, value: str, choices: Collection[str]) -> None:
         raise ValueError(f"{name} must be one of {', '.join(map(repr, choices))}.")
 
 
+def is_integer(value: object) -> TypeGuard[int | np.integer[Any]]:
+    """Return True for a Python or NumPy integer."""
+    return isinstance(value, (int, np.integer))
+
+
+def all_uint64(values: Iterable[object]) -> bool:
+    """Return True if every value is an integer that an unsigned 64-bit integer holds."""
+    return all(is_integer(value) and 0 <= int(value) < 2**64 for value in values)
+
+
+def is_list_or_tuple(raw: object) -> bool:
+    """Return True for a list or a tuple. Unlike isinstance, it leaves the static type of `raw` as it is."""
+    return isinstance(raw, (list, tuple))
+
+
 def as_array(raw: ArrayLike) -> NDArray[Any]:
     """Convert to an array. Keep large unsigned integers of a list exact, which NumPy alone would round to float."""
     array = np.asarray(raw)
-    if isinstance(raw, (list, tuple)) and array.dtype == np.float64 and np.any(array >= 2**63):
-        objects = np.asarray(raw, dtype=object)
-        if all(isinstance(v, (int, np.integer)) and 0 <= int(v) < 2**64 for v in objects.flat):
+    if is_list_or_tuple(raw) and array.dtype == np.float64 and np.any(array >= 2**63):
+        if all_uint64(np.asarray(raw, dtype=object).flat):
             return np.asarray(raw, dtype=np.uint64)
     return array
 

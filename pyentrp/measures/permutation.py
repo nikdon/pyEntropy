@@ -5,7 +5,7 @@ from __future__ import annotations
 import math
 from collections.abc import Callable
 from dataclasses import dataclass
-from typing import SupportsFloat, SupportsIndex
+from typing import SupportsFloat, SupportsIndex, cast
 
 import numpy as np
 from numpy.typing import ArrayLike  # noqa: TC002 - runtime annotation
@@ -97,7 +97,7 @@ def variance_weights(x: FloatArray, order: int, delay: int) -> FloatArray:
 
     x = rescale_signal(x, headroom=1)
     x0 = x[:n_win]
-    d = x[delay : delay + n_win] - x0
+    d: FloatArray = x[delay : delay + n_win] - x0
     if order == 2:
         return rescale_signal(d) ** 2
 
@@ -109,12 +109,12 @@ def variance_weights(x: FloatArray, order: int, delay: int) -> FloatArray:
         np.subtract(x[k * delay : k * delay + n_win], x0, out=diff)
         peak = max(peak, np.max(np.abs(diff)))
     scale = math.ldexp(0.5, math.frexp(peak)[1])
-    d /= scale
-    sum_d = d.copy()
+    np.divide(d, scale, out=d)
+    sum_d: FloatArray = d.copy()
     sum_d2 = np.square(d)
     for k in range(2, order):
         np.subtract(x[k * delay : k * delay + n_win], x0, out=d)
-        d /= scale
+        np.divide(d, scale, out=d)
         sum_d += d
         np.square(d, out=d)
         sum_d2 += d
@@ -220,7 +220,8 @@ class OrdinalPatterns:
     def fit(self, original: Series) -> FittedStatistic[Distribution]:
         """Return the fitted statistic of ordinal pattern distributions. There is nothing to calibrate."""
         # the level matters to amplitude weights, and may matter to the weights of the caller
-        match self.weights:
+        # as object: a type checker takes these cases for unreachable, because WindowWeights is an alias of Callable
+        match cast("object", self.weights):
             case None | VarianceWeights() | AmplitudeWeights(amplitude=0.0):
                 invariant = True
             case _:

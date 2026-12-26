@@ -18,6 +18,7 @@ from pyentrp._common.validation import (
     settle,
 )
 from pyentrp.distributions.distribution import Distribution  # noqa: TC001 - runtime annotation
+from pyentrp.distributions.estimators import observations
 from pyentrp.distributions.information import shannon
 from pyentrp.distributions.patterns import pattern_distribution, window_codes
 from pyentrp.distributions.pooling import mean_distribution
@@ -145,8 +146,8 @@ def slope_entropy(
     if frequency == "windows":
         return shannon(patterns)
     # The counts divided by the number of distinct patterns do not sum to 1, so this is no entropy of a distribution.
-    assert patterns.counts is not None
-    counts = patterns.counts[patterns.counts > 0]
+    counts, _ = observations(patterns)
+    counts = counts[counts > 0]
     p = counts / len(counts)
     # subtracting from 0 gives +0.0 where a negation gives -0.0
     return float(0.0 - np.dot(p, np.log2(p)))

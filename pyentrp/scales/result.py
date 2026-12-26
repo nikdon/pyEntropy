@@ -8,13 +8,16 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from numbers import Real
-from typing import Any
+from typing import TYPE_CHECKING, Any, cast
 
 import numpy as np
 from numpy.typing import NDArray  # noqa: TC002 - resolve annotations at runtime
 
 from pyentrp._common.batch import Features  # noqa: TC001 - runtime annotation
 from pyentrp._common.validation import FloatArray  # noqa: TC001 - runtime annotation
+
+if TYPE_CHECKING:
+    from collections.abc import Iterable
 
 
 @dataclass(frozen=True, slots=True, eq=False)
@@ -65,7 +68,8 @@ class MultiscaleResult:
         A tuple of values of the statistic gives the tuple of their attributes. Real numbers give a numeric array, and
         other attributes an array of objects.
         """
-        found = [np.nan if statistic is None else _attribute(statistic, name) for statistic in self.statistics.flat]
+        statistics = cast("Iterable[object]", self.statistics.flat)  # NumPy does not type the None entries
+        found = [np.nan if statistic is None else _attribute(statistic, name) for statistic in statistics]
         if all(isinstance(value, Real) for value in found):
             array = np.array(found)
         else:
@@ -79,5 +83,6 @@ class MultiscaleResult:
 
 def _attribute(statistic: Any, name: str) -> Any:
     if type(statistic) is tuple:
-        return tuple(getattr(part, name) for part in statistic)
+        parts = cast("tuple[Any, ...]", statistic)
+        return tuple(getattr(part, name) for part in parts)
     return getattr(statistic, name)

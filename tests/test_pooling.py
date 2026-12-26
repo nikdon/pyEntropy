@@ -102,7 +102,8 @@ class TestPoolingFunctions(unittest.TestCase):
         b = counted([2**62, 1], outcomes=np.array([big, 5], dtype=np.uint64))
         c = counted([2], outcomes=np.array([5], dtype=np.int64))
         total = pe.pooled_counts([a, b, c])
-        assert total.outcomes is not None and total.counts is not None
+        self.assertIsNotNone(total.outcomes)
+        self.assertIsNotNone(total.counts)
         self.assertEqual(
             dict(zip(total.outcomes.tolist(), total.counts.tolist(), strict=True)),
             {5: 3, big: 2**63 + 1, big + 1: 1},
@@ -144,7 +145,7 @@ class TestPoolingFunctions(unittest.TestCase):
 class TestDefaultPools(unittest.TestCase):
     def pool(self, statistic: Any, *series: Any) -> Any:
         pool = statistic.fit(X).pool
-        assert pool is not None
+        self.assertIsNotNone(pool)
         return pool([pe.compute_statistic(x, statistic) for x in series])
 
     def test_which_statistics_have_one(self):
@@ -188,7 +189,7 @@ class TestDefaultPools(unittest.TestCase):
         for statistic in (pe.TemplateMatching, pe.FuzzyTemplateMatching):
             with self.subTest(statistic=statistic):
                 pool = statistic().fit(X).pool
-                assert pool is not None
+                self.assertIsNotNone(pool)
                 parts = [pe.compute_statistic(X, statistic(m=1)), pe.compute_statistic(X, statistic(m=2))]
                 self.assertRaisesRegex(ValueError, "different m", pool, parts)
 

@@ -17,7 +17,8 @@ from pyentrp.distributions.information import shannon_bits
 def _symbol(value: object) -> object:
     """Return math.nan for every NaN and NaT, so that they count as one symbol. Otherwise return the value."""
     missing = isinstance(value, (float, complex, np.inexact, np.datetime64, np.timedelta64)) and value != value  # noqa: PLR0124
-    return math.nan if missing else value
+    # isinstance narrows value to NumPy types of unknown precision, though it is returned as an object
+    return math.nan if missing else value  # pyright: ignore[reportUnknownVariableType]
 
 
 def shannon_entropy(time_series: ArrayLike) -> float:

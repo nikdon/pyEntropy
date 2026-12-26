@@ -9,7 +9,7 @@ import numpy as np
 from numpy.lib.stride_tricks import sliding_window_view
 from numpy.typing import ArrayLike  # noqa: TC002 - runtime annotation
 
-from pyentrp._common.validation import FloatArray, Series, check_integer, settle
+from pyentrp._common.validation import FloatArray, IntArray, Series, check_integer, settle
 from pyentrp.measure import FittedStatistic, compute_statistic
 from pyentrp.template_matching.search import count_matches_per_template, entropy_rate
 from pyentrp.template_matching.tolerance import (
@@ -83,7 +83,7 @@ class TemplatewiseMatching:
         n, m = len(x), self.m
         # matches of the n - m templates of m + 1 values, on their first m and on all m + 1 values
         per_template = count_matches_per_template(x, m + 1, tolerance, inclusive=True)
-        count_m1 = per_template[m] + 1
+        count_m1: IntArray = per_template[m] + 1
         count_m = np.append(per_template[m - 1], 0) + 1
         # the last template of m values has no (m + 1)-th value, so it is not one of those templates
         last = x[n - m :]

@@ -11,7 +11,7 @@ import pyentrp
 
 TESTS = Path(__file__).resolve().parent
 PROJECT = TESTS.parent
-PYREFLY = shutil.which("pyrefly", path=str(Path(sys.executable).parent)) or shutil.which("pyrefly")
+PYRIGHT = shutil.which("pyright", path=str(Path(sys.executable).parent)) or shutil.which("pyright") or ""
 
 
 class TestTyping(unittest.TestCase):
@@ -47,19 +47,20 @@ class TestTyping(unittest.TestCase):
                     self.check_hints(f"{name}.{attr}", method)
 
 
-@unittest.skipIf(PYREFLY is None, "pyrefly is not installed")
+@unittest.skipIf(not PYRIGHT, "pyright is not installed")
 class TestTypeChecker(unittest.TestCase):
     """A type checker accepts the documented usage and reports each mistake on its own line."""
 
-    @staticmethod
-    def reported_lines(path: Path) -> list[int]:
+    def reported_lines(self, path: Path) -> list[int]:
         """Return the lines of a file with a diagnostic, checked with the settings of the project."""
-        assert PYREFLY is not None
-        command = [PYREFLY, "check", "--config", str(PROJECT / "pyproject.toml")]
-        command += ["--python-interpreter-path", sys.executable, "--output-format", "json", str(path)]
+        command = [PYRIGHT, "--project", str(PROJECT / "pyproject.toml")]
+        command += ["--pythonpath", sys.executable, "--outputjson", str(path)]
         result = subprocess.run(command, capture_output=True, text=True, check=False)
-        assert result.stdout, result.stderr
-        return sorted({error["line"] for error in json.loads(result.stdout)["errors"]})
+        self.assertTrue(result.stdout, result.stderr)
+        report = json.loads(result.stdout)
+        self.assertEqual(report["summary"]["filesAnalyzed"], 1, report["summary"])
+        # pyright counts lines from 0
+        return sorted({diagnostic["range"]["start"]["line"] + 1 for diagnostic in report["generalDiagnostics"]})
 
     def test_valid_usage_has_no_diagnostics(self):
         """Accept the calls of tests/typing/usage_ok.py."""
