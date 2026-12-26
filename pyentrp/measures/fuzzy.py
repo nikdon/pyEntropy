@@ -5,8 +5,9 @@ from __future__ import annotations
 import math
 from collections.abc import Sequence  # noqa: TC003 - runtime annotation
 from dataclasses import dataclass
+from enum import Enum, StrEnum
 from functools import reduce
-from typing import Literal, SupportsFloat, SupportsIndex
+from typing import SupportsFloat, SupportsIndex
 
 import numpy as np
 from numpy.lib.stride_tricks import sliding_window_view
@@ -107,7 +108,17 @@ def compute_phi(cent_T: FloatArray | None, exponent: float, chunk_size: int = 32
     return total / n_pairs
 
 
-FuzzyStatus = Literal["ok", "zero_similarity"]
+class FuzzyStatus(StrEnum):
+    """Whether the fuzzy entropy of `FuzzyTemplateMatches` is defined.
+
+    - OK: both mean similarities are positive.
+    - ZERO_SIMILARITY: a mean similarity is 0, so the entropy is NaN.
+    """
+
+    OK = "ok"
+    ZERO_SIMILARITY = "zero_similarity"
+
+    __repr__ = Enum.__str__
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -144,11 +155,11 @@ class FuzzyTemplateMatches:
     @property
     def status(self) -> FuzzyStatus:
         """Whether both similarities are positive, so that the entropy rate is defined."""
-        return "ok" if self.similarity_m and self.similarity_m1 else "zero_similarity"
+        return FuzzyStatus.OK if self.similarity_m and self.similarity_m1 else FuzzyStatus.ZERO_SIMILARITY
 
     def entropy_rate(self) -> float:
         """Calculate fuzzy entropy in nats. Warn and return NaN if a similarity is zero."""
-        if self.status != "ok":
+        if self.status != FuzzyStatus.OK:
             warn("Fuzzy similarity degrees vanished to zero. Returning NaN.", RuntimeWarning)
             return math.nan
         return float(np.log(self.similarity_m) - np.log(self.similarity_m1))

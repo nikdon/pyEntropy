@@ -47,13 +47,14 @@ You may import any name without an underscore, from any package. How stable a na
 
 Code should be simple enough to understand, so that it is clear how and why it works.
 
-1. Composition, not inheritance. No class of the library has a subclass (exceptions and protocols aside).
+1. Composition, not inheritance. No class of the library has a subclass (exceptions, protocols and enums
+   aside). A parameter with a few named choices takes a `StrEnum`.
 2. Prefer a function to a class, and the standard library to an own mechanism. There are no operators, decorators or
    registries to learn.
 3. Settings are frozen dataclasses with keyword-only arguments, checked on construction. They compare by value and can
    be pickled.
-4. The values of statistics are immutable, and their arrays are read-only. A value may have a `status` string, `"ok"` if
-   usable.
+4. The values of statistics are immutable, and their arrays are read-only. A value may have a `status`,
+   a `StrEnum` whose `OK` member means usable.
 5. `compute` raises `ValueError` for a kind of derived series that the settings cannot describe, and
    `InsufficientDataError` for a series with too little data. The procedures turn the second one into NaN.
 6. A statistic with `fit` gets the validated series, in which integers stay exact. A plain function gets a writable

@@ -128,7 +128,7 @@ def pattern_distribution(
     codes: IntArray, weights: FloatArray | None, total_outcomes: int, outcome_space: tuple[object, ...]
 ) -> Distribution:
     """Return the distribution of window codes: their counts, or the sum of the weights of each code."""
-    kind: DistributionKind = "counts" if weights is None else "weights"
+    kind = DistributionKind.COUNTS if weights is None else DistributionKind.WEIGHTS
     if codes.ndim == 1 and total_outcomes <= min(BINCOUNT_MAX_PATTERNS, max(256, 4 * len(codes))):
         values = np.bincount(codes, weights=weights, minlength=total_outcomes)
         observed = operator.index(np.count_nonzero(values))

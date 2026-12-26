@@ -4,7 +4,8 @@ from __future__ import annotations
 
 import operator
 from collections.abc import Iterator  # noqa: TC003 - runtime annotation
-from typing import Literal, SupportsFloat, SupportsIndex, get_args
+from enum import Enum, StrEnum
+from typing import SupportsFloat, SupportsIndex
 
 import numpy as np
 from numpy.typing import ArrayLike  # noqa: TC002 - runtime annotation
@@ -14,7 +15,6 @@ from pyentrp._common.validation import (
     BoolArray,
     FloatArray,
     IntArray,
-    check_choice,
     check_fraction,
     check_integer,
     check_length,
@@ -22,7 +22,18 @@ from pyentrp._common.validation import (
 )
 from pyentrp.template_matching.search import CHUNK_ROWS, LATER, log_match_ratio
 
-RangeMethod = Literal["sample", "approximate"]
+
+class RangeMethod(StrEnum):
+    """Which variant of range entropy to compute.
+
+    - SAMPLE: RangeEn-B, which counts pairs of distinct templates as sample entropy does.
+    - APPROXIMATE: RangeEn-A, in which each template also matches itself, as in approximate entropy.
+    """
+
+    SAMPLE = "sample"
+    APPROXIMATE = "approximate"
+
+    __repr__ = Enum.__str__
 
 
 def within_range_distance(largest: FloatArray, smallest: FloatArray, tolerance: float) -> BoolArray:
@@ -96,15 +107,15 @@ def range_entropy(
     *,
     m: SupportsIndex = 2,
     tolerance: SupportsFloat = 0.2,
-    method: RangeMethod = "sample",
+    method: RangeMethod = RangeMethod.SAMPLE,
 ) -> float:
     """Calculate range entropy (RangeEn): sample entropy with a distance that is independent of the amplitude.
 
-    RangeEn-B (method="sample") is sample entropy and RangeEn-A (method="approximate") is approximate entropy, in both
-    cases with the range distance in place of the Chebyshev distance. The range distance of two templates is
-    ``(max |d_k| - min |d_k|) / (max |d_k| + min |d_k|)`` over the element-wise differences d_k. It lies in
-    [0, 1], so the tolerance needs no scaling by the standard deviation, and the measure is robust to changes
-    of the signal amplitude.
+    RangeEn-B (method=RangeMethod.SAMPLE) is sample entropy and RangeEn-A (method=RangeMethod.APPROXIMATE) is
+    approximate entropy, in both cases with the range distance in place of the Chebyshev distance. The range
+    distance of two templates is ``(max |d_k| - min |d_k|) / (max |d_k| + min |d_k|)`` over the element-wise
+    differences d_k. It lies in [0, 1], so the tolerance needs no scaling by the standard deviation, and the measure
+    is robust to changes of the signal amplitude.
 
     Parameters
     ----------
@@ -114,15 +125,15 @@ def range_entropy(
         Embedding dimension (m >= 1).
     tolerance : float, default=0.2
         Threshold r in [0, 1] for the range distance (d <= r).
-    method : {"sample", "approximate"}, default="sample"
-        "sample" is RangeEn-B, which counts pairs of distinct templates as sample entropy does. "approximate" is
+    method : RangeMethod, default=RangeMethod.SAMPLE
+        SAMPLE is RangeEn-B, which counts pairs of distinct templates as sample entropy does. APPROXIMATE is
         RangeEn-A, which includes self-matches as approximate entropy does.
 
     Returns
     -------
     rangeen : float
-        Range entropy in nats. For method="sample", inf when no templates of m + 1 samples match and NaN when no
-        templates of m samples match, as in sample entropy.
+        Range entropy in nats. For method=RangeMethod.SAMPLE, inf when no templates of m + 1 samples match and NaN
+        when no templates of m samples match, as in sample entropy.
 
     Raises
     ------
@@ -135,7 +146,7 @@ def range_entropy(
     Warns
     -----
     RuntimeWarning
-        When method="sample" and no templates of m + 1 samples match.
+        When method=RangeMethod.SAMPLE and no templates of m + 1 samples match.
 
     Notes
     -----
@@ -158,12 +169,12 @@ def range_entropy(
     x = validate_series(time_series, keep_integer=True)
     m = check_integer("m", m, 1)
     tolerance = check_fraction("tolerance", tolerance, closed=True)
-    check_choice("method", method, get_args(RangeMethod))
+    method = RangeMethod(method)
     check_length(x, m + 2)
 
     # The denominator adds two differences, each at most twice the input peak.
     x = rescale_signal(as_float_without_integer_offset(x), headroom=2)
-    if method == "sample":
+    if method == RangeMethod.SAMPLE:
         b, a = range_pair_counts(x, m, tolerance)
         return log_match_ratio(b, a)
     counts_m, counts_m1 = range_template_counts(x, m, tolerance)

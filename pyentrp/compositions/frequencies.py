@@ -9,14 +9,14 @@ from pyentrp._common.validation import check_order
 from pyentrp.distributions import Distribution, renyi, shannon, tsallis
 from pyentrp.measure import Measure
 from pyentrp.measures import PowerSpectrum, SingularSpectrum, WaveletEnergy
-from pyentrp.measures.spectral import SpectrumMethod  # noqa: TC001 - runtime annotation
-from pyentrp.measures.wavelet import Wavelet  # noqa: TC001 - runtime annotation
+from pyentrp.measures.spectral import SpectrumMethod
+from pyentrp.measures.wavelet import Wavelet
 
 
 def spectral_entropy(
     *,
     fs: SupportsFloat = 1.0,
-    method: SpectrumMethod = "periodogram",
+    method: SpectrumMethod = SpectrumMethod.PERIODOGRAM,
     nperseg: SupportsIndex | None = None,
     normalize: bool = False,
     band: tuple[SupportsFloat, SupportsFloat] | None = None,
@@ -28,8 +28,9 @@ def spectral_entropy(
     fs : float, default=1.0
         Sampling frequency in Hz. It only sets the units of `band`, and the entropy does not depend on it. The
         multiscale procedures take the fs of the original series.
-    method : {"periodogram", "welch"}, default="periodogram"
-        Spectrum estimate.
+    method : SpectrumMethod, default=SpectrumMethod.PERIODOGRAM
+        Spectrum estimate: PERIODOGRAM, of the whole series, or WELCH, the mean periodogram of half-overlapping
+        segments.
     nperseg : int, optional
         Segment length for Welch's method (half-overlapping Hann windows), 256 by default and at most the
         length of the series. The periodogram ignores it.
@@ -84,14 +85,14 @@ def svd_entropy(
 
 
 def wavelet_entropy(
-    *, wavelet: Wavelet = "db4", levels: SupportsIndex | None = None, normalize: bool = False
+    *, wavelet: Wavelet = Wavelet.DB4, levels: SupportsIndex | None = None, normalize: bool = False
 ) -> Measure[Distribution, float]:
     """Compose wavelet entropy: the entropy of the distribution of the energy over the wavelet levels.
 
     Parameters
     ----------
-    wavelet : {"db1", ..., "db10"}, default="db4"
-        Daubechies wavelet, where db1 is the Haar wavelet.
+    wavelet : Wavelet, default=Wavelet.DB4
+        Daubechies wavelet, DB1 (Haar) to DB10.
     levels : int, optional
         Number of decomposition levels (>= 2). Defaults to the largest useful number, floor(log2(n / (filter length -
         1))), as pywt.dwt_max_level. A multiscale procedure computes this default for each derived series. Set levels to
@@ -115,14 +116,18 @@ def wavelet_entropy(
 
 
 def renyi_wavelet_entropy(
-    *, wavelet: Wavelet = "db4", levels: SupportsIndex | None = None, q: SupportsFloat = 2.0, normalize: bool = False
+    *,
+    wavelet: Wavelet = Wavelet.DB4,
+    levels: SupportsIndex | None = None,
+    q: SupportsFloat = 2.0,
+    normalize: bool = False,
 ) -> Measure[Distribution, float]:
     """Compose Rényi wavelet entropy: the Rényi entropy of the energy over the wavelet levels.
 
     Parameters
     ----------
-    wavelet : str, default="db4"
-        Daubechies wavelet, "db1" (Haar) to "db10".
+    wavelet : Wavelet, default=Wavelet.DB4
+        Daubechies wavelet, DB1 (Haar) to DB10.
     levels : int, optional
         Number of decomposition levels (>= 2), by default the largest useful number for the length of the series.
     q : float, default=2
@@ -153,7 +158,7 @@ def renyi_wavelet_entropy(
     Examples
     --------
     >>> x = [1, -1, 1, -1, 2, 2, -2, -2]
-    >>> round(renyi_wavelet_entropy(wavelet="db1", levels=2)(x), 3)
+    >>> round(renyi_wavelet_entropy(wavelet=Wavelet.DB1, levels=2)(x), 3)
     0.556
 
     """
@@ -162,14 +167,18 @@ def renyi_wavelet_entropy(
 
 
 def tsallis_wavelet_entropy(
-    *, wavelet: Wavelet = "db4", levels: SupportsIndex | None = None, q: SupportsFloat = 2.0, normalize: bool = False
+    *,
+    wavelet: Wavelet = Wavelet.DB4,
+    levels: SupportsIndex | None = None,
+    q: SupportsFloat = 2.0,
+    normalize: bool = False,
 ) -> Measure[Distribution, float]:
     """Compose Tsallis wavelet entropy: the Tsallis entropy of the energy over the wavelet levels.
 
     Parameters
     ----------
-    wavelet : str, default="db4"
-        Daubechies wavelet, "db1" (Haar) to "db10".
+    wavelet : Wavelet, default=Wavelet.DB4
+        Daubechies wavelet, DB1 (Haar) to DB10.
     levels : int, optional
         Number of decomposition levels (>= 2), by default the largest useful number for the length of the series.
     q : float, default=2
@@ -200,7 +209,7 @@ def tsallis_wavelet_entropy(
     Examples
     --------
     >>> x = [1, -1, 1, -1, 2, 2, -2, -2]
-    >>> round(tsallis_wavelet_entropy(wavelet="db1", levels=2)(x), 3)
+    >>> round(tsallis_wavelet_entropy(wavelet=Wavelet.DB1, levels=2)(x), 3)
     0.32
 
     """

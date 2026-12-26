@@ -4,7 +4,8 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
-from typing import Literal, SupportsIndex, get_args
+from enum import Enum, StrEnum
+from typing import SupportsIndex
 
 import numpy as np
 from numpy.typing import ArrayLike  # noqa: TC002 - runtime annotation
@@ -16,7 +17,20 @@ from pyentrp.distributions.information import shannon
 from pyentrp.measure import DerivedSeries, FittedStatistic, compute_statistic
 from pyentrp.template_matching.search import CHUNK_ROWS, LATER, band_blocks
 
-BinRule = Literal["sturges", "rice", "sqrt"]
+
+class BinRule(StrEnum):
+    """The rule that gives distribution entropy its number of histogram bins, from the number n of distances.
+
+    - STURGES: log2(n) + 1.
+    - RICE: 2 * n ** (1 / 3).
+    - SQRT: sqrt(n).
+    """
+
+    STURGES = "sturges"
+    RICE = "rice"
+    SQRT = "sqrt"
+
+    __repr__ = Enum.__str__
 
 
 def closest_pair_distance(templates: FloatArray) -> float:
@@ -47,11 +61,11 @@ def closest_pair_distance(templates: FloatArray) -> float:
 def _histogram_bins(bins: int | BinRule, n_pairs: int) -> int:
     """Return the number of histogram bins, from an integer or a rule applied to the number of distances."""
     match bins:
-        case "sturges":
+        case BinRule.STURGES:
             count = math.log2(n_pairs) + 1
-        case "rice":
+        case BinRule.RICE:
             count = 2 * n_pairs ** (1 / 3)
-        case "sqrt":
+        case BinRule.SQRT:
             count = math.sqrt(n_pairs)
         case _:
             count = bins
@@ -72,8 +86,9 @@ class DistanceHistogram:
         Embedding dimension (m >= 1).
     delay : int, default=1
         Time delay between the samples of a template.
-    bins : int or {"sturges", "rice", "sqrt"}, default=512
-        Number of bins (>= 2), or a rule applied to the number of distances.
+    bins : int or BinRule, default=512
+        Number of bins (>= 2), or a rule applied to the number n of distances: STURGES (log2(n) + 1), RICE
+        (2 * n ** (1 / 3)) or SQRT (sqrt(n)).
 
     """
 
@@ -86,7 +101,9 @@ class DistanceHistogram:
         delay = check_integer("delay", delay, 1)
         if not isinstance(bins, str):
             bins = check_integer("bins", bins, 2)
-        elif bins not in get_args(BinRule):
+        elif bins in list(BinRule):
+            bins = BinRule(bins)
+        else:
             raise ValueError("bins must be an integer >= 2 or 'sturges', 'rice' or 'sqrt'.")
         settle(self, m=m, delay=delay, bins=bins)
 
@@ -157,9 +174,10 @@ def distribution_entropy(
         Embedding dimension (m >= 1).
     delay : int, default=1
         Time delay between the samples of a template.
-    bins : int or {"sturges", "rice", "sqrt"}, default=512
-        Number of bins (>= 2), or a rule applied to the number of distances. 512 is the choice of the
-        original paper.
+    bins : int or BinRule, default=512
+        Number of bins (>= 2), or a rule applied to the number n of distances: STURGES (log2(n) + 1), RICE
+        (2 * n ** (1 / 3)) or SQRT (sqrt(n)). 512 is the choice
+        of the original paper.
     normalize : bool, default=True
         Divide by log2 of the number of bins, as in the original paper, so the result is between 0 and 1.
 

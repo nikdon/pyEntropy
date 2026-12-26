@@ -3,13 +3,12 @@
 from __future__ import annotations
 
 from functools import partial
-from typing import SupportsFloat, SupportsIndex, get_args
+from typing import SupportsFloat, SupportsIndex
 
-from pyentrp._common.validation import check_choice
 from pyentrp.distributions import Distribution, disequilibrium, shannon
 from pyentrp.measure import Measure
 from pyentrp.measures import DispersionPatterns, SlopePatterns
-from pyentrp.measures.dispersion import DispersionMapping  # noqa: TC001 - runtime annotation
+from pyentrp.measures.dispersion import DispersionMapping
 from pyentrp.measures.slope import SlopeFrequency, slope_pattern_entropy
 
 
@@ -18,7 +17,7 @@ def dispersion_entropy(
     classes: SupportsIndex = 3,
     m: SupportsIndex = 3,
     delay: SupportsIndex = 1,
-    mapping: DispersionMapping = "ncdf",
+    mapping: DispersionMapping = DispersionMapping.NCDF,
     normalize: bool = False,
     fluctuation: bool = False,
 ) -> Measure[Distribution, float]:
@@ -32,9 +31,9 @@ def dispersion_entropy(
         Embedding dimension, the pattern length (m >= 1).
     delay : int, default=1
         Time delay between the samples of a window (>= 1).
-    mapping : {"ncdf", "linear"}, default="ncdf"
-        How samples are scaled to [0, 1] before they are cut into classes. "ncdf" applies the normal cumulative
-        distribution function with the mean and standard deviation of the series. "linear" scales from the
+    mapping : DispersionMapping, default=DispersionMapping.NCDF
+        How samples are scaled to [0, 1] before they are cut into classes. NCDF applies the normal cumulative
+        distribution function with the mean and standard deviation of the series. LINEAR scales from the
         smallest to the largest sample. Values exactly on a class boundary go to the higher class.
     normalize : bool, default=False
         Divide by log2(K), the largest entropy for K possible patterns, so the result is between 0 and 1. K is
@@ -66,7 +65,7 @@ def reverse_dispersion_entropy(
     classes: SupportsIndex = 3,
     m: SupportsIndex = 3,
     delay: SupportsIndex = 1,
-    mapping: DispersionMapping = "ncdf",
+    mapping: DispersionMapping = DispersionMapping.NCDF,
     normalize: bool = False,
     fluctuation: bool = False,
 ) -> Measure[Distribution, float]:
@@ -80,9 +79,9 @@ def reverse_dispersion_entropy(
         Embedding dimension, the pattern length (m >= 1).
     delay : int, default=1
         Time delay between the samples of a window (>= 1).
-    mapping : {"ncdf", "linear"}, default="ncdf"
-        How samples are scaled to [0, 1] before they are cut into classes. "ncdf" applies the normal cumulative
-        distribution function with the mean and standard deviation of the series. "linear" scales from the
+    mapping : DispersionMapping, default=DispersionMapping.NCDF
+        How samples are scaled to [0, 1] before they are cut into classes. NCDF applies the normal cumulative
+        distribution function with the mean and standard deviation of the series. LINEAR scales from the
         smallest to the largest sample. Values exactly on a class boundary go to the higher class.
     normalize : bool, default=False
         Divide by 1 - 1 / K, the value for a single pattern, so the result is between 0 and 1.
@@ -110,12 +109,12 @@ def slope_entropy(
     m: SupportsIndex = 3,
     gamma: SupportsFloat = 1.0,
     delta: SupportsFloat = 1e-3,
-    frequency: SlopeFrequency = "windows",
+    frequency: SlopeFrequency = SlopeFrequency.WINDOWS,
 ) -> Measure[Distribution, float]:
     """Compose slope entropy: the entropy of the patterns of small and large differences.
 
-    Do not use ``frequency="patterns"`` with `pyentrp.refined_composite_multiscale`: the result then depends on the
-    number of coarse-grained series.
+    Do not use ``frequency=SlopeFrequency.PATTERNS`` with `pyentrp.refined_composite_multiscale`: the result then
+    depends on the number of coarse-grained series.
 
     Parameters
     ----------
@@ -125,9 +124,9 @@ def slope_entropy(
         Threshold between small and large slopes (gamma > delta). A gamma of 1 is a 45 degree slope.
     delta : float, default=1e-3
         Threshold for a flat step (delta >= 0).
-    frequency : {"windows", "patterns"}, default="windows"
-        What each pattern count is divided by. "windows" is the number of windows, which gives probabilities.
-        "patterns" is the number of distinct patterns, as in the original algorithm. Its results may be negative and
+    frequency : SlopeFrequency, default=SlopeFrequency.WINDOWS
+        What each pattern count is divided by. WINDOWS is the number of windows, which gives probabilities.
+        PATTERNS is the number of distinct patterns, as in the original algorithm. Its results may be negative and
         depend on the length of the series, so use it only to compare with values from the literature.
 
     Returns
@@ -141,6 +140,6 @@ def slope_entropy(
            symbolic patterns and amplitude information. Entropy, 21(12), 1167.
 
     """
-    check_choice("frequency", frequency, get_args(SlopeFrequency))
+    frequency = SlopeFrequency(frequency)
     patterns = SlopePatterns(m=m, gamma=gamma, delta=delta)
     return Measure(patterns, partial(slope_pattern_entropy, frequency=frequency))

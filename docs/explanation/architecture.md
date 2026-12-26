@@ -105,11 +105,11 @@ __init__.py          --> the packages above and measure.py, not typing.py or ent
 - `distributions/`, `template_matching/` and `measure.py` do not import `measures/` or `scales/`.
 - `distributions/` and `template_matching/` do not import each other.
 - The files in `compositions/` do not import each other. Outside it, only `pyentrp/__init__.py` imports it.
-- Only `scales/`, `pyentrp/__init__.py` and `typing.py` import `scales/`. Only `pyentrp/__init__.py` may import `entropy.py`.
+- Only `scales/` and `pyentrp/__init__.py` import `scales/`. Only `pyentrp/__init__.py` may import `entropy.py`.
 
 ## Key decisions
 
-**Composition, not inheritance.** No class of the library has a subclass, apart from exceptions and protocols. A variant
+**Composition, not inheritance.** No class of the library has a subclass, apart from exceptions, protocols and enums. A variant
 is an argument, such as `weights=`. A new part needs no base class, only the right function or method. See [Parts are
 arguments](composition.md#parts-are-arguments).
 

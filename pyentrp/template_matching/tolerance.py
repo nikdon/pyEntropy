@@ -9,15 +9,27 @@ from __future__ import annotations
 import math
 from collections.abc import Callable, Sequence  # noqa: TC003 - runtime annotation
 from dataclasses import dataclass
-from typing import Literal, SupportsFloat, TypeVar, get_args
+from enum import Enum, StrEnum
+from typing import SupportsFloat, TypeVar
 
 from pyentrp._common.signal import as_float_without_integer_offset, mean_and_std
-from pyentrp._common.validation import FloatArray, Series, check_choice, settle
-from pyentrp.measure import DerivedSeries, FittedStatistic, Kind
+from pyentrp._common.validation import FloatArray, Series, settle
+from pyentrp.measure import DerivedSeries, FittedStatistic, SeriesKind
 
 S = TypeVar("S")
 
-ToleranceReference = Literal["original", "derived"]
+
+class ToleranceReference(StrEnum):
+    """Which series `StandardDeviationTolerance` takes the standard deviation of.
+
+    - ORIGINAL: the original series, for every series that a multiscale procedure derives from it.
+    - DERIVED: each derived series itself.
+    """
+
+    ORIGINAL = "original"
+    DERIVED = "derived"
+
+    __repr__ = Enum.__str__
 
 
 @dataclass(frozen=True, slots=True, init=False)
@@ -30,19 +42,22 @@ class StandardDeviationTolerance:
     ----------
     factor : float, default=0.2
         The multiple of the standard deviation, positive and finite.
-    reference : {"original", "derived"}, default="original"
-        Take the standard deviation of the original series once, or of each series derived from it.
+    reference : ToleranceReference, default=ToleranceReference.ORIGINAL
+        ORIGINAL takes the standard deviation of the original series once. DERIVED takes it of each series derived
+        from it.
 
     """
 
     factor: float
     reference: ToleranceReference
 
-    def __init__(self, factor: SupportsFloat = 0.2, *, reference: ToleranceReference = "original") -> None:
+    def __init__(
+        self, factor: SupportsFloat = 0.2, *, reference: ToleranceReference = ToleranceReference.ORIGINAL
+    ) -> None:
         factor = float(factor)
         if not (factor > 0 and math.isfinite(factor)):
             raise ValueError("factor must be a positive finite number.")
-        check_choice("reference", reference, get_args(ToleranceReference))
+        reference = ToleranceReference(reference)
         settle(self, factor=factor, reference=reference)
 
     def _radius(self, x: FloatArray) -> float:
@@ -93,7 +108,7 @@ def pooled_tolerance(a: float, b: float) -> float:
 def _radius_rule(tolerance: float | StandardDeviationTolerance, original: Series) -> Callable[[FloatArray], float]:
     """Return the function that gives the tolerance r for a series derived from `original`."""
     if isinstance(tolerance, StandardDeviationTolerance):
-        if tolerance.reference == "derived":
+        if tolerance.reference == ToleranceReference.DERIVED:
             return tolerance._radius
         radius = tolerance._radius(as_float_without_integer_offset(original))
     else:
@@ -116,13 +131,16 @@ def fit_matching(
 
     """
     radius_of = _radius_rule(tolerance, original)
-    relative_to_original = isinstance(tolerance, StandardDeviationTolerance) and tolerance.reference == "original"
+    relative_to_original = (
+        isinstance(tolerance, StandardDeviationTolerance) and tolerance.reference == ToleranceReference.ORIGINAL
+    )
 
-    def check_kind(kind: Kind) -> None:
+    def check_kind(kind: SeriesKind) -> None:
         # A variance has the squared unit of the series, so a tolerance from the series itself has no meaning.
-        if kind == "variance" and relative_to_original:
+        if kind == SeriesKind.VARIANCE and relative_to_original:
             raise ValueError(
-                "Variance scaling requires an absolute tolerance or StandardDeviationTolerance(reference='derived')."
+                "Variance scaling requires an absolute tolerance, or a StandardDeviationTolerance with "
+                "reference=ToleranceReference.DERIVED."
             )
 
     def compute_derived(derived: DerivedSeries) -> S:

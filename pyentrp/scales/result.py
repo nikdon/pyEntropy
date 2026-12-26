@@ -7,6 +7,7 @@ value of the statistic and a status.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from enum import Enum, StrEnum
 from numbers import Real
 from typing import TYPE_CHECKING, Any, cast
 
@@ -18,6 +19,23 @@ from pyentrp._common.validation import FloatArray  # noqa: TC001 - runtime annot
 
 if TYPE_CHECKING:
     from collections.abc import Iterable
+
+
+class MultiscaleStatus(StrEnum):
+    """The statuses that a multiscale procedure gives a result itself.
+
+    - OK: the value of the statistic is usable.
+    - TOO_SHORT: the derived series is shorter than the statistic accepts.
+    - INSUFFICIENT_DATA: the statistic or the functional raised `InsufficientDataError`.
+    - UNDEFINED_VARIANCE: the variance at scale 1.
+    """
+
+    OK = "ok"
+    TOO_SHORT = "too_short"
+    INSUFFICIENT_DATA = "insufficient_data"
+    UNDEFINED_VARIANCE = "undefined_variance"
+
+    __repr__ = Enum.__str__
 
 
 @dataclass(frozen=True, slots=True, eq=False)
@@ -34,12 +52,12 @@ class MultiscaleResult:
         The value of the statistic behind each result, or None if there is none. For `composite_multiscale` it is a
         tuple with one value per offset. For `refined_composite_multiscale` it is the pooled value.
     status : np.ndarray of str
-        "too_short", "insufficient_data", "undefined_variance", or the `status` attribute of the value of the
-        statistic ("ok" if the value has none). For a tuple it is "ok" if every item is, and otherwise the first status
-        that is not "ok".
+        TOO_SHORT, INSUFFICIENT_DATA or UNDEFINED_VARIANCE of `MultiscaleStatus`, or else the `status` attribute of the
+        value of the statistic, and OK if the value has none. For a tuple it is OK if every item is, and otherwise the
+        first status that is not OK. The array holds the strings, which compare equal to the members.
     n_samples : np.ndarray of int
         Length of the derived series, or of the first one if there are several. A series that is too short still
-        reports its length, and "undefined_variance" reports 0.
+        reports its length, and UNDEFINED_VARIANCE reports 0.
     coordinates : tuple of int
         The scales, or the node positions of `hierarchical`.
 

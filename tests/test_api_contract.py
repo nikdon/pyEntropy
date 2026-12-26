@@ -5,11 +5,13 @@ import dataclasses
 import importlib
 import importlib.util
 import inspect
+import math
 import pickle
 import subprocess
 import sys
 import unittest
 import warnings
+from enum import StrEnum
 from functools import partial
 from graphlib import TopologicalSorter
 from pathlib import Path
@@ -18,6 +20,7 @@ from typing import Generic, Protocol
 import numpy as np
 
 import pyentrp as pe
+from pyentrp.measures.slope import slope_pattern_entropy
 
 SERIES = np.random.default_rng(0).standard_normal(300)
 CONSTANT = np.full(100, 3.0)
@@ -124,6 +127,25 @@ GROUPS = {
         "MultiscaleResult",
         "coarse_grain",
     },
+    "choices of settings": {
+        "BinRule",
+        "CoarseGraining",
+        "DispersionMapping",
+        "RangeMethod",
+        "SlopeFrequency",
+        "SpectrumMethod",
+        "Symbolization",
+        "ToleranceReference",
+        "Wavelet",
+    },
+    "kinds and statuses of values": {
+        "DistributionKind",
+        "DistributionStatus",
+        "FuzzyStatus",
+        "MultiscaleStatus",
+        "SampleStatus",
+        "SeriesKind",
+    },
     "named measures": set(OPTIONS),
     "other": {"time_delay_embedding", "InsufficientDataError"},
 }
@@ -215,10 +237,10 @@ class TestPublicNames(unittest.TestCase):
                 self.assertTrue(all(p.kind is inspect.Parameter.KEYWORD_ONLY for p in rest))
 
     def test_no_class_inherits(self):
-        """Compose, do not inherit: only exceptions have a base class of substance."""
+        """Compose, do not inherit: only exceptions and enums have a base class of substance."""
         for name in pe.__all__:
             obj = getattr(pe, name)
-            if inspect.isclass(obj) and not issubclass(obj, BaseException):
+            if inspect.isclass(obj) and not issubclass(obj, (BaseException, StrEnum)):
                 with self.subTest(name=name):
                     self.assertLessEqual(set(obj.__bases__), {object, Generic, Protocol})
 
@@ -277,7 +299,7 @@ class TestPackages(unittest.TestCase):
 
     def test_nothing_depends_on_the_procedures_or_the_2_x_api(self):
         self.assert_no_import(
-            lambda module: module not in ("pyentrp", "pyentrp.typing") and not inside(module, "scales"),
+            lambda module: module != "pyentrp" and not inside(module, "scales"),
             lambda name: inside(name, "scales"),
         )
         self.assert_no_import(lambda module: module != "pyentrp", lambda name: inside(name, "entropy"))
@@ -431,6 +453,42 @@ class TestInvalidInput(unittest.TestCase):
         for method in (pe.multiscale, pe.composite_multiscale, pe.refined_composite_multiscale):
             with self.subTest(method=method.__name__):
                 self.assertRaises(ValueError, method, SERIES, measure=measure, scales=[1, 2], coarse_graining="unknown")
+
+    def test_every_choice_is_a_member_or_its_string(self):
+        """A string gives the result of its member, and a typo raises instead of selecting another choice."""
+        patterns = pe.compute_statistic(SERIES, pe.SlopePatterns())
+        calls = (
+            (pe.BinRule, lambda v: pe.distribution_entropy(SERIES, bins=v)),
+            (pe.CoarseGraining, lambda v: pe.coarse_grain(SERIES, scale=2, method=v).tolist()),
+            (
+                pe.CoarseGraining,
+                lambda v: pe.multiscale(SERIES, func=pe.permutation_entropy, scales=[2], coarse_graining=v).tolist(),
+            ),
+            (pe.DispersionMapping, lambda v: pe.dispersion_entropy(SERIES, mapping=v)),
+            (pe.RangeMethod, lambda v: pe.range_entropy(SERIES, method=v)),
+            (pe.SlopeFrequency, lambda v: pe.slope_entropy(SERIES, frequency=v)),
+            (pe.SlopeFrequency, lambda v: pe.compositions.slope_entropy(frequency=v)(SERIES)),
+            (pe.SlopeFrequency, lambda v: slope_pattern_entropy(patterns, frequency=v)),
+            (pe.SpectrumMethod, lambda v: pe.spectral_entropy(SERIES, method=v, nperseg=64)),
+            (pe.Symbolization, lambda v: pe.lempel_ziv_complexity(SERIES, symbolize=v)),
+            (pe.ToleranceReference, lambda v: pe.StandardDeviationTolerance(reference=v)),
+            (pe.Wavelet, lambda v: pe.wavelet_entropy(SERIES, wavelet=v, levels=2)),
+        )
+        self.assertEqual({enum.__name__ for enum, _ in calls}, GROUPS["choices of settings"])
+        for enum, call in calls:
+            for member in enum:
+                with self.subTest(member=member):
+                    self.assertEqual(call(member), call(member.value))
+            with self.subTest(choices=enum.__name__), self.assertRaises(ValueError):
+                call("unknown")
+
+    def test_statuses_of_a_result_compare_with_members(self):
+        """The statuses of a multiscale result are strings, which must match the members of their enums."""
+        series = [1.0, 10.0, 100.0, 1000.0, 10000.0]
+        measure = pe.Measure(pe.TemplateMatching(tolerance=0.5), lambda matches: math.nan)
+        status = pe.multiscale(series, measure=measure, scales=[1, 5], diagnostics=True).status
+        self.assertEqual((status == pe.SampleStatus.NO_MATCHES_M).tolist(), [True, False])
+        self.assertEqual((status == pe.MultiscaleStatus.TOO_SHORT).tolist(), [False, True])
 
     def test_error_names_the_parameter(self):
         """Say which parameter is not an integer."""

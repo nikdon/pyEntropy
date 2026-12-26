@@ -11,12 +11,14 @@ Read ``procedures.py`` first. To add a way of deriving series, write a function 
 Then write a procedure that uses the `Grid`, like `hierarchical`.
 """
 
-from .decomposition import coarse_grain
+from .decomposition import CoarseGraining, coarse_grain
 from .procedures import composite_multiscale, hierarchical, multiscale, refined_composite_multiscale
-from .result import MultiscaleResult
+from .result import MultiscaleResult, MultiscaleStatus
 
 __all__ = [
+    "CoarseGraining",
     "MultiscaleResult",
+    "MultiscaleStatus",
     "coarse_grain",
     "composite_multiscale",
     "hierarchical",

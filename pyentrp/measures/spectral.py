@@ -4,19 +4,31 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
-from typing import Literal, SupportsFloat, SupportsIndex, get_args
+from enum import Enum, StrEnum
+from typing import SupportsFloat, SupportsIndex
 
 import numpy as np
 from numpy.lib.stride_tricks import sliding_window_view
 from numpy.typing import ArrayLike  # noqa: TC002 - runtime annotation
 
 from pyentrp._common.signal import as_float_without_integer_offset, rescale_signal
-from pyentrp._common.validation import FloatArray, InsufficientDataError, Series, check_choice, check_integer, settle
+from pyentrp._common.validation import FloatArray, InsufficientDataError, Series, check_integer, settle
 from pyentrp.distributions.distribution import Distribution
 from pyentrp.distributions.information import shannon
-from pyentrp.measure import DerivedSeries, FittedStatistic, Kind, compute_statistic
+from pyentrp.measure import DerivedSeries, FittedStatistic, SeriesKind, compute_statistic
 
-SpectrumMethod = Literal["periodogram", "welch"]
+
+class SpectrumMethod(StrEnum):
+    """How spectral entropy estimates the power spectrum.
+
+    - PERIODOGRAM: the periodogram of the whole series.
+    - WELCH: the mean periodogram of half-overlapping segments, with Hann windows.
+    """
+
+    PERIODOGRAM = "periodogram"
+    WELCH = "welch"
+
+    __repr__ = Enum.__str__
 
 
 def one_sided_power(segments: FloatArray, window: FloatArray) -> FloatArray:
@@ -50,8 +62,9 @@ class PowerSpectrum:
     ----------
     fs : float, default=1.0
         Sampling frequency of the original series. A derived series has fs divided by its scale.
-    method : {"periodogram", "welch"}, default="periodogram"
-        Spectrum estimate.
+    method : SpectrumMethod, default=SpectrumMethod.PERIODOGRAM
+        Spectrum estimate: PERIODOGRAM, of the whole series, or WELCH, the mean periodogram of half-overlapping
+        segments.
     nperseg : int, optional
         Segment length for Welch's method (>= 2), see `spectral_entropy`. The periodogram ignores it and stores None.
     band : tuple of float, optional
@@ -68,15 +81,17 @@ class PowerSpectrum:
         self,
         *,
         fs: SupportsFloat = 1.0,
-        method: SpectrumMethod = "periodogram",
+        method: SpectrumMethod = SpectrumMethod.PERIODOGRAM,
         nperseg: SupportsIndex | None = None,
         band: tuple[SupportsFloat, SupportsFloat] | None = None,
     ) -> None:
         fs = float(fs)
         if not (fs > 0 and math.isfinite(fs)):
             raise ValueError("fs must be a positive finite number.")
-        check_choice("method", method, get_args(SpectrumMethod))
-        segment = check_integer("nperseg", nperseg, 2) if method == "welch" and nperseg is not None else None
+        method = SpectrumMethod(method)
+        segment = (
+            check_integer("nperseg", nperseg, 2) if method == SpectrumMethod.WELCH and nperseg is not None else None
+        )
         edges = None
         if band is not None:
             low, high = float(band[0]), float(band[1])
@@ -90,8 +105,8 @@ class PowerSpectrum:
         # two samples are the shortest series with a frequency other than 0
         return FittedStatistic(self._compute, min_length=2, check_kind=self._check_kind, location_invariant=True)
 
-    def _check_kind(self, kind: Kind) -> None:
-        if self.band is not None and kind == "difference":
+    def _check_kind(self, kind: SeriesKind) -> None:
+        if self.band is not None and kind == SeriesKind.DIFFERENCE:
             raise ValueError("band needs depth=1 in hierarchical: half differences mirror the frequency axis.")
 
     def _compute(self, derived: DerivedSeries) -> Distribution:
@@ -102,7 +117,7 @@ class PowerSpectrum:
         if self.band is not None and (fs == 0 or self.band[1] > fs / 2 + 2 * math.ulp(fs / 2)):
             raise InsufficientDataError(f"band goes above {fs / 2:g}, the highest frequency of the series.")
         x = as_float_without_integer_offset(derived.series)
-        if self.method == "periodogram":
+        if self.method == SpectrumMethod.PERIODOGRAM:
             n_fft = len(x)
             power = one_sided_power(x[None, :], np.ones(n_fft))
         else:
@@ -131,7 +146,7 @@ def spectral_entropy(
     time_series: ArrayLike,
     *,
     fs: SupportsFloat = 1.0,
-    method: SpectrumMethod = "periodogram",
+    method: SpectrumMethod = SpectrumMethod.PERIODOGRAM,
     nperseg: SupportsIndex | None = None,
     normalize: bool = False,
     band: tuple[SupportsFloat, SupportsFloat] | None = None,
@@ -150,8 +165,9 @@ def spectral_entropy(
     fs : float, default=1.0
         Sampling frequency in Hz. It only sets the units of `band`, and the entropy does not depend on it. The
         multiscale procedures take the fs of the original series.
-    method : {"periodogram", "welch"}, default="periodogram"
-        Spectrum estimate.
+    method : SpectrumMethod, default=SpectrumMethod.PERIODOGRAM
+        Spectrum estimate: PERIODOGRAM, of the whole series, or WELCH, the mean periodogram of half-overlapping
+        segments.
     nperseg : int, optional
         Segment length for Welch's method (half-overlapping Hann windows), 256 by default and at most the
         length of the series. The periodogram ignores it.
@@ -169,9 +185,9 @@ def spectral_entropy(
     Raises
     ------
     TypeError
-        If nperseg is not an integer with method="welch".
+        If nperseg is not an integer with method=SpectrumMethod.WELCH.
     ValueError
-        If fs is not a positive finite number, method is unknown, or nperseg < 2 with method="welch".
+        If fs is not a positive finite number, method is unknown, or nperseg < 2 with method=SpectrumMethod.WELCH.
         If band is not an increasing pair within [0, fs / 2] or holds fewer than two frequencies.
         If time_series is not 1D, contains non-finite values or has fewer than two samples.
 

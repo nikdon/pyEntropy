@@ -13,9 +13,10 @@ from ``tolerance.py``. Then count the pairs with `count_matches` or `count_match
 """
 
 from .search import entropy_rate
-from .tolerance import StandardDeviationTolerance
+from .tolerance import StandardDeviationTolerance, ToleranceReference
 
 __all__ = [
     "StandardDeviationTolerance",
+    "ToleranceReference",
     "entropy_rate",
 ]

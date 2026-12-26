@@ -52,7 +52,7 @@ used `r = 0.1 * np.std(x)` for sample entropy and its multiscale variants.
 | `multiscale_permutation_entropy(x, m, delay, S)` | `pe.multiscale(x, measure=pe.Measure(pe.OrdinalPatterns(order=m, delay=delay), pe.shannon), scales=range(1, S + 1))` |
 | `weighted_permutation_entropy(x, order, delay, normalize)` | `pe.weighted_permutation_entropy(x, order=order, delay=delay, normalize=normalize)` |
 | `fuzzy_entropy(x, L, r, n)` | `pe.fuzzy_entropy(x, m=L, tolerance=r, exponent=n)` |
-| `dispersion_entropy(x, classes, order, delay, mapping, normalize)` | `pe.dispersion_entropy(x, classes=classes, m=order, delay=delay, mapping=mapping, normalize=normalize)` |
+| `dispersion_entropy(x, classes, order, delay, mapping, normalize)` | `pe.dispersion_entropy(x, classes=classes, m=order, delay=delay, mapping=pe.DispersionMapping(mapping), normalize=normalize)` |
 | `shannon_entropy(x)` | `pe.shannon_entropy(x)` |
 | `time_delay_embedding(x, d, delay)` | `pe.time_delay_embedding(x, m=d, delay=delay)` |
 | `util_pattern_space(x, lag, dim)` | `pe.time_delay_embedding(x, m=dim, delay=lag).astype(float)` |

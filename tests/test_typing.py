@@ -4,6 +4,7 @@ import shutil
 import subprocess
 import sys
 import unittest
+from enum import Enum
 from pathlib import Path
 from typing import get_overloads, get_type_hints
 
@@ -41,7 +42,8 @@ class TestTyping(unittest.TestCase):
                 self.check_hints(name, obj)
                 continue
             get_type_hints(obj)
-            if issubclass(obj, BaseException):
+            # exceptions and enums have the constructors of their base class
+            if issubclass(obj, (BaseException, Enum)):
                 continue
             for attr, member in inspect.getmembers(obj):
                 if attr.startswith("_") and attr not in {"__init__", "__call__"}:

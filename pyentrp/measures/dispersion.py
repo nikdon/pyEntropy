@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from enum import Enum, StrEnum
 from functools import partial
 from statistics import NormalDist
-from typing import Literal, SupportsIndex, get_args
+from typing import SupportsIndex
 
 import numpy as np
 from numpy.typing import ArrayLike  # noqa: TC002 - runtime annotation
@@ -15,7 +16,6 @@ from pyentrp._common.validation import (
     FloatArray,
     IntArray,
     Series,
-    check_choice,
     check_integer,
     check_length,
     settle,
@@ -25,13 +25,24 @@ from pyentrp.distributions.distribution import Distribution  # noqa: TC001 - run
 from pyentrp.distributions.information import disequilibrium, shannon
 from pyentrp.distributions.patterns import PatternSequence, pattern_distribution, window_codes
 from pyentrp.distributions.pooling import mean_distribution
-from pyentrp.measure import DerivedSeries, FittedStatistic, compute_statistic
+from pyentrp.measure import DerivedSeries, FittedStatistic, SeriesKind, compute_statistic
 
-DispersionMapping = Literal["ncdf", "linear"]
+
+class DispersionMapping(StrEnum):
+    """How dispersion entropy scales samples to [0, 1] before it cuts them into classes.
+
+    - NCDF: the normal cumulative distribution function with the mean and standard deviation of the series.
+    - LINEAR: from the smallest to the largest sample.
+    """
+
+    NCDF = "ncdf"
+    LINEAR = "linear"
+
+    __repr__ = Enum.__str__
 
 
 def mapping_reference(time_series: Series, mapping: DispersionMapping) -> tuple[float, float]:
-    """Return the two numbers used to scale values: mean and std for "ncdf", minimum and maximum for "linear".
+    """Return the two numbers used to scale values: mean and std for NCDF, minimum and maximum for LINEAR.
 
     Both are 0.0 for a constant or empty series. A constant series is detected from its minimum and maximum, because
     the std of a constant float series may be a tiny nonzero number.
@@ -42,7 +53,7 @@ def mapping_reference(time_series: Series, mapping: DispersionMapping) -> tuple[
     low, high = float(np.min(time_series)), float(np.max(time_series))
     if low == high:
         return 0.0, 0.0
-    return mean_and_std(time_series) if mapping == "ncdf" else (low, high)
+    return mean_and_std(time_series) if mapping == DispersionMapping.NCDF else (low, high)
 
 
 def map_to_classes(
@@ -50,16 +61,16 @@ def map_to_classes(
 ) -> IntArray:
     """Map every sample to a class from 1 to `classes`.
 
-    The sample is scaled to y in [0, 1], with the normal CDF for "ncdf" or min-max scaling for "linear". It then
+    The sample is scaled to y in [0, 1], with the normal CDF for NCDF or min-max scaling for LINEAR. It then
     gets the class floor(classes * y) + 1, clamped to [1, classes]. A value on a class boundary belongs to the
     higher class. If the reference has no spread, every sample gets the middle class, classes // 2 + 1.
 
     `reference` holds the two numbers that `mapping_reference` returns. By default they come from the series itself. The
-    multiscale procedures pass those of the original series (see `DispersionPatterns`), as Azami et al. do for "ncdf".
+    multiscale procedures pass those of the original series (see `DispersionPatterns`), as Azami et al. do for NCDF.
 
     """
     first, second = mapping_reference(time_series, mapping) if reference is None else reference
-    if (second == 0) if mapping == "ncdf" else (first == second):
+    if (second == 0) if mapping == DispersionMapping.NCDF else (first == second):
         return np.full(len(time_series), classes // 2 + 1, dtype=np.int64)
 
     # Differences of values near the largest float overflow. Halving all of them leaves the quotients as they are.
@@ -67,7 +78,7 @@ def map_to_classes(
     if peak > np.finfo(float).max / 2:
         time_series, first, second = time_series / 2, first / 2, second / 2
 
-    if mapping == "ncdf":
+    if mapping == DispersionMapping.NCDF:
         zscores = (time_series - first) / second
         normal = NormalDist()
         boundaries = [normal.inv_cdf(k / classes) for k in range(1, classes)]
@@ -101,8 +112,8 @@ class DispersionPatterns:
         Embedding dimension: the number of samples in a window (>= 1, and >= 2 with `fluctuation`).
     delay : int, default=1
         Time delay between the samples of a window (>= 1).
-    mapping : {"ncdf", "linear"}, default="ncdf"
-        How samples are scaled to [0, 1] before they are cut into classes, see `dispersion_entropy`.
+    mapping : DispersionMapping, default=DispersionMapping.NCDF
+        How samples are scaled to [0, 1] before they are cut into classes: NCDF or LINEAR, see `dispersion_entropy`.
     fluctuation : bool, default=False
         If True, a pattern is the m - 1 class changes inside a window.
 
@@ -120,13 +131,13 @@ class DispersionPatterns:
         classes: SupportsIndex = 3,
         m: SupportsIndex = 3,
         delay: SupportsIndex = 1,
-        mapping: DispersionMapping = "ncdf",
+        mapping: DispersionMapping = DispersionMapping.NCDF,
         fluctuation: bool = False,
     ) -> None:
         classes = check_integer("classes", classes, 2)
         m = check_integer("m", m, 1)
         delay = check_integer("delay", delay, 1)
-        check_choice("mapping", mapping, get_args(DispersionMapping))
+        mapping = DispersionMapping(mapping)
         if fluctuation and m < 2:
             raise ValueError("m must be >= 2 with fluctuation=True (patterns are the m - 1 class changes).")
         settle(self, classes=classes, m=m, delay=delay, mapping=mapping, fluctuation=fluctuation)
@@ -160,12 +171,12 @@ class DispersionPatterns:
 
     def _compute(self, reference: tuple[float, float], offset: int, derived: DerivedSeries) -> Distribution:
         # only means keep the level of the series
-        series = _without_offset(derived.series, offset if derived.kind == "mean" else 0)
-        if derived.kind == "variance":
+        series = _without_offset(derived.series, offset if derived.kind == SeriesKind.MEAN else 0)
+        if derived.kind == SeriesKind.VARIANCE:
             reference = mapping_reference(series, self.mapping)
             outcome_space = self._outcome_space("per series")
-        elif derived.kind == "difference":
-            if self.mapping == "ncdf":
+        elif derived.kind == SeriesKind.DIFFERENCE:
+            if self.mapping == DispersionMapping.NCDF:
                 reference = (0.0, reference[1])
             else:
                 # Half differences of a series within a range lie in [-range / 2, range / 2].
@@ -213,7 +224,7 @@ def dispersion_entropy(
     classes: SupportsIndex = 3,
     m: SupportsIndex = 3,
     delay: SupportsIndex = 1,
-    mapping: DispersionMapping = "ncdf",
+    mapping: DispersionMapping = DispersionMapping.NCDF,
     normalize: bool = False,
     fluctuation: bool = False,
 ) -> float:
@@ -232,9 +243,9 @@ def dispersion_entropy(
         Embedding dimension, the pattern length (m >= 1).
     delay : int, default=1
         Time delay between the samples of a window (>= 1).
-    mapping : {"ncdf", "linear"}, default="ncdf"
-        How samples are scaled to [0, 1] before they are cut into classes. "ncdf" applies the normal cumulative
-        distribution function with the mean and standard deviation of the series. "linear" scales from the
+    mapping : DispersionMapping, default=DispersionMapping.NCDF
+        How samples are scaled to [0, 1] before they are cut into classes. NCDF applies the normal cumulative
+        distribution function with the mean and standard deviation of the series. LINEAR scales from the
         smallest to the largest sample. Values exactly on a class boundary go to the higher class.
     normalize : bool, default=False
         Divide by log2(K), the largest entropy for K possible patterns, so the result is between 0 and 1. K is
@@ -283,7 +294,7 @@ def reverse_dispersion_entropy(
     classes: SupportsIndex = 3,
     m: SupportsIndex = 3,
     delay: SupportsIndex = 1,
-    mapping: DispersionMapping = "ncdf",
+    mapping: DispersionMapping = DispersionMapping.NCDF,
     normalize: bool = False,
     fluctuation: bool = False,
 ) -> float:

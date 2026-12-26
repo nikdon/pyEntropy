@@ -27,7 +27,7 @@ from pyentrp._common.signal import integer_offset
 from pyentrp._common.validation import FloatArray, InsufficientDataError, Series, validate_series, warn
 from pyentrp.measure import DerivedSeries, FittedStatistic, Measure, Statistic, fit_statistic
 from pyentrp.scales.decomposition import CoarseGraining, Grid, scale_grid, tree_grid
-from pyentrp.scales.result import MultiscaleResult
+from pyentrp.scales.result import MultiscaleResult, MultiscaleStatus
 
 S = TypeVar("S")
 R = TypeVar("R", bound=float | dict[str, float])
@@ -111,8 +111,8 @@ def _pooled(measure: Measure[S, R], fitted: FittedStatistic[S], series: Iterable
 def _status(statistic: Any) -> str:
     if type(statistic) is tuple:
         parts = cast("tuple[Any, ...]", statistic)
-        return next((status for status in map(_status, parts) if status != "ok"), "ok")
-    return getattr(statistic, "status", "ok")
+        return next((status for status in map(_status, parts) if status != MultiscaleStatus.OK), MultiscaleStatus.OK)
+    return getattr(statistic, "status", MultiscaleStatus.OK)
 
 
 def _recordings(time_series: ArrayLike, axis: SupportsIndex | None) -> tuple[tuple[int, ...], Iterable[Any]]:
@@ -140,7 +140,7 @@ def _traverse(
     details = (
         (
             np.full(shape, None, dtype=object),
-            np.full(shape, "ok", dtype=object),
+            np.full(shape, MultiscaleStatus.OK, dtype=object),
             np.zeros(shape, dtype=np.int64),
         )
         if diagnostics
@@ -166,11 +166,11 @@ def _traverse(
                 try:
                     statistic, value = evaluate(measure, fitted, cell.series)
                 except InsufficientDataError as error:
-                    status = "insufficient_data"
+                    status = MultiscaleStatus.INSUFFICIENT_DATA
                     first_problem = first_problem or f"Cannot compute the measure at {grid.unit} {cell.number}: {error}"
                 else:
                     store(values, index, value)
-            elif status == "too_short":
+            elif status == MultiscaleStatus.TOO_SHORT:
                 first_problem = first_problem or (
                     f"Coarse-grained series are shorter than {fitted.min_length} samples at {grid.unit} {cell.number}."
                 )
@@ -223,7 +223,7 @@ def multiscale(
     measure: Measure[Any, Any] | None = None,
     func: ScalarFunction | None = None,
     axis: SupportsIndex | None = None,
-    coarse_graining: CoarseGraining = "mean",
+    coarse_graining: CoarseGraining = CoarseGraining.MEAN,
     diagnostics: Literal[True],
 ) -> MultiscaleResult: ...
 @overload
@@ -234,7 +234,7 @@ def multiscale(
     measure: Measure[Any, dict[str, float]],
     func: None = None,
     axis: SupportsIndex | None = None,
-    coarse_graining: CoarseGraining = "mean",
+    coarse_graining: CoarseGraining = CoarseGraining.MEAN,
     diagnostics: Literal[False] = False,
 ) -> Features: ...
 @overload
@@ -245,7 +245,7 @@ def multiscale(
     measure: Measure[Any, float] | None = None,
     func: ScalarFunction | None = None,
     axis: SupportsIndex | None = None,
-    coarse_graining: CoarseGraining = "mean",
+    coarse_graining: CoarseGraining = CoarseGraining.MEAN,
     diagnostics: Literal[False] = False,
 ) -> FloatArray: ...
 def multiscale(
@@ -255,7 +255,7 @@ def multiscale(
     measure: Measure[Any, Any] | None = None,
     func: ScalarFunction | None = None,
     axis: SupportsIndex | None = None,
-    coarse_graining: CoarseGraining = "mean",
+    coarse_graining: CoarseGraining = CoarseGraining.MEAN,
     diagnostics: bool = False,
 ) -> FloatArray | Features | MultiscaleResult:
     """Evaluate a measure on the coarse-grained series at each scale (Costa et al.).
@@ -277,8 +277,9 @@ def multiscale(
     axis : int, optional
         The time axis of `time_series` if it holds several series. The result keeps the other axes in order and appends
         the scale axis.
-    coarse_graining : {"mean", "variance"}, default="mean"
-        Summarize each block by its mean (Costa et al. 2002) or by its unbiased variance (Costa & Goldberger 2015).
+    coarse_graining : CoarseGraining, default=CoarseGraining.MEAN
+        MEAN summarizes each block by its mean (Costa et al. 2002), VARIANCE by its unbiased variance (Costa &
+        Goldberger 2015).
         The mean at scale 1 is the series itself. The variance at scale 1 is undefined and gives NaN.
     diagnostics : bool, default=False
         Return a `MultiscaleResult`, which also holds the value of the statistic behind each result.
@@ -325,7 +326,7 @@ def composite_multiscale(
     measure: Measure[Any, Any] | None = None,
     func: ScalarFunction | None = None,
     axis: SupportsIndex | None = None,
-    coarse_graining: CoarseGraining = "mean",
+    coarse_graining: CoarseGraining = CoarseGraining.MEAN,
     diagnostics: Literal[True],
 ) -> MultiscaleResult: ...
 @overload
@@ -336,7 +337,7 @@ def composite_multiscale(
     measure: Measure[Any, dict[str, float]],
     func: None = None,
     axis: SupportsIndex | None = None,
-    coarse_graining: CoarseGraining = "mean",
+    coarse_graining: CoarseGraining = CoarseGraining.MEAN,
     diagnostics: Literal[False] = False,
 ) -> Features: ...
 @overload
@@ -347,7 +348,7 @@ def composite_multiscale(
     measure: Measure[Any, float] | None = None,
     func: ScalarFunction | None = None,
     axis: SupportsIndex | None = None,
-    coarse_graining: CoarseGraining = "mean",
+    coarse_graining: CoarseGraining = CoarseGraining.MEAN,
     diagnostics: Literal[False] = False,
 ) -> FloatArray: ...
 def composite_multiscale(
@@ -357,7 +358,7 @@ def composite_multiscale(
     measure: Measure[Any, Any] | None = None,
     func: ScalarFunction | None = None,
     axis: SupportsIndex | None = None,
-    coarse_graining: CoarseGraining = "mean",
+    coarse_graining: CoarseGraining = CoarseGraining.MEAN,
     diagnostics: bool = False,
 ) -> FloatArray | Features | MultiscaleResult:
     """Average a measure over the k coarse-grained series with offsets 0 to k - 1 at each scale k (Wu et al.).
@@ -413,7 +414,7 @@ def refined_composite_multiscale(
     measure: Measure[S, Any],
     pool: _Pool[S] | None = None,
     axis: SupportsIndex | None = None,
-    coarse_graining: CoarseGraining = "mean",
+    coarse_graining: CoarseGraining = CoarseGraining.MEAN,
     diagnostics: Literal[True],
 ) -> MultiscaleResult: ...
 @overload
@@ -424,7 +425,7 @@ def refined_composite_multiscale(
     measure: Measure[S, dict[str, float]],
     pool: _Pool[S] | None = None,
     axis: SupportsIndex | None = None,
-    coarse_graining: CoarseGraining = "mean",
+    coarse_graining: CoarseGraining = CoarseGraining.MEAN,
     diagnostics: Literal[False] = False,
 ) -> Features: ...
 @overload
@@ -435,7 +436,7 @@ def refined_composite_multiscale(
     measure: Measure[S, float],
     pool: _Pool[S] | None = None,
     axis: SupportsIndex | None = None,
-    coarse_graining: CoarseGraining = "mean",
+    coarse_graining: CoarseGraining = CoarseGraining.MEAN,
     diagnostics: Literal[False] = False,
 ) -> FloatArray: ...
 def refined_composite_multiscale(
@@ -445,7 +446,7 @@ def refined_composite_multiscale(
     measure: Measure[S, Any],
     pool: _Pool[S] | None = None,
     axis: SupportsIndex | None = None,
-    coarse_graining: CoarseGraining = "mean",
+    coarse_graining: CoarseGraining = CoarseGraining.MEAN,
     diagnostics: bool = False,
 ) -> FloatArray | Features | MultiscaleResult:
     """Evaluate a measure once per scale k, from the pooled values of its statistic for the offsets 0 to k - 1.

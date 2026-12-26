@@ -198,7 +198,7 @@ the refined composite method or a smaller `scale`. A scale with too few samples 
 
 ## Variance instead of the mean
 
-`coarse_graining="variance"` replaces each block by its variance instead of its mean, to analyze how the volatility of
+`coarse_graining=pe.CoarseGraining.VARIANCE` replaces each block by its variance instead of its mean, to analyze how the volatility of
 the signal changes. Scale 1 is `nan`, because the variance of one sample is undefined. Variances have a different unit
 from the signal, so pass the `tolerance` explicitly. [Multiscale functions](../reference/multiscale.md) describes the
 other parameters.

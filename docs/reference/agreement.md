@@ -28,7 +28,7 @@ other library and comparing the results, which agree within 1e-12:
 - Corrected conditional entropy: EntropyHub counts the patterns of length L - 1 that occur once and divides by N.
   pyentrp counts those of length L and divides by the number of patterns.
 - Slope entropy: EntropyHub divides by the number of distinct patterns, as the paper does; pyentrp divides by the number
-  of windows unless `frequency="patterns"` is passed.
+  of windows unless `frequency=pe.SlopeFrequency.PATTERNS` is passed.
 - Variance coarse-graining: EntropyHub uses the biased variance; pyentrp uses the unbiased variance, as the paper does.
 
 The comparison excludes refined composite fuzzy entropy, because EntropyHub implements a variant that coarse-grains by

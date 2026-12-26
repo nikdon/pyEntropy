@@ -4,32 +4,49 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
-from typing import Literal, SupportsIndex
+from enum import Enum, StrEnum
+from typing import SupportsIndex
 
 import numpy as np
 from numpy.typing import ArrayLike  # noqa: TC002 - runtime annotation
 
 from pyentrp._common.signal import as_float_without_integer_offset, rescale_signal
-from pyentrp._common.validation import FloatArray, InsufficientDataError, Series, check_choice, check_integer, settle
+from pyentrp._common.validation import FloatArray, InsufficientDataError, Series, check_integer, settle
 from pyentrp.distributions.distribution import Distribution
 from pyentrp.distributions.information import shannon
 from pyentrp.measure import DerivedSeries, FittedStatistic, compute_statistic
 
-Wavelet = Literal["db1", "db2", "db3", "db4", "db5", "db6", "db7", "db8", "db9", "db10"]
+
+class Wavelet(StrEnum):
+    """The Daubechies wavelets DB1 (Haar) to DB10. The number counts the vanishing moments of the wavelet."""
+
+    DB1 = "db1"
+    DB2 = "db2"
+    DB3 = "db3"
+    DB4 = "db4"
+    DB5 = "db5"
+    DB6 = "db6"
+    DB7 = "db7"
+    DB8 = "db8"
+    DB9 = "db9"
+    DB10 = "db10"
+
+    __repr__ = Enum.__str__
+
 
 # Daubechies decomposition low-pass filters (orthonormal), db1 = Haar
 DAUBECHIES: dict[Wavelet, tuple[float, ...]] = {
-    "db1": (
+    Wavelet.DB1: (
         0.7071067811865476,
         0.7071067811865476,
     ),
-    "db2": (
+    Wavelet.DB2: (
         -0.12940952255126037,
         0.2241438680420134,
         0.8365163037378079,
         0.48296291314453416,
     ),
-    "db3": (
+    Wavelet.DB3: (
         0.03522629188570953,
         -0.08544127388202666,
         -0.13501102001025458,
@@ -37,7 +54,7 @@ DAUBECHIES: dict[Wavelet, tuple[float, ...]] = {
         0.8068915093110925,
         0.33267055295008263,
     ),
-    "db4": (
+    Wavelet.DB4: (
         -0.010597401785069032,
         0.0328830116668852,
         0.030841381835560764,
@@ -47,7 +64,7 @@ DAUBECHIES: dict[Wavelet, tuple[float, ...]] = {
         0.7148465705529157,
         0.2303778133088965,
     ),
-    "db5": (
+    Wavelet.DB5: (
         0.0033357252854737712,
         -0.012580751999081999,
         -0.006241490212798274,
@@ -59,7 +76,7 @@ DAUBECHIES: dict[Wavelet, tuple[float, ...]] = {
         0.6038292697971896,
         0.16010239797419293,
     ),
-    "db6": (
+    Wavelet.DB6: (
         -0.0010773010853084796,
         0.004777257510945511,
         0.0005538422011614961,
@@ -73,7 +90,7 @@ DAUBECHIES: dict[Wavelet, tuple[float, ...]] = {
         0.49462389039845306,
         0.11154074335010947,
     ),
-    "db7": (
+    Wavelet.DB7: (
         0.00035371379997452024,
         -0.0018016407040474908,
         0.0004295779729213665,
@@ -89,7 +106,7 @@ DAUBECHIES: dict[Wavelet, tuple[float, ...]] = {
         0.3965393194819173,
         0.07785205408500918,
     ),
-    "db8": (
+    Wavelet.DB8: (
         -0.00011747678412476953,
         0.0006754494064505693,
         -0.00039174037337694705,
@@ -107,7 +124,7 @@ DAUBECHIES: dict[Wavelet, tuple[float, ...]] = {
         0.31287159091429995,
         0.05441584224310401,
     ),
-    "db9": (
+    Wavelet.DB9: (
         3.93473203162716e-05,
         -0.0002519631889427101,
         0.00023038576352319597,
@@ -127,7 +144,7 @@ DAUBECHIES: dict[Wavelet, tuple[float, ...]] = {
         0.24383467461259034,
         0.038077947363878345,
     ),
-    "db10": (
+    Wavelet.DB10: (
         -1.3264202894521244e-05,
         9.358867032006959e-05,
         -0.00011646685512928545,
@@ -173,8 +190,8 @@ class WaveletEnergy:
 
     Attributes
     ----------
-    wavelet : {"db1", ..., "db10"}, default="db4"
-        Daubechies wavelet, where db1 is the Haar wavelet.
+    wavelet : Wavelet, default=Wavelet.DB4
+        Daubechies wavelet, DB1 (Haar) to DB10.
     levels : int, optional
         Number of decomposition levels (>= 2), by default the largest useful number for the length of each series.
 
@@ -183,8 +200,8 @@ class WaveletEnergy:
     wavelet: Wavelet
     levels: int | None
 
-    def __init__(self, *, wavelet: Wavelet = "db4", levels: SupportsIndex | None = None) -> None:
-        check_choice("wavelet", wavelet, DAUBECHIES)
+    def __init__(self, *, wavelet: Wavelet = Wavelet.DB4, levels: SupportsIndex | None = None) -> None:
+        wavelet = Wavelet(wavelet)
         settle(self, wavelet=wavelet, levels=None if levels is None else check_integer("levels", levels, 2))
 
     def fit(self, original: Series) -> FittedStatistic[Distribution]:
@@ -221,7 +238,7 @@ class WaveletEnergy:
 def wavelet_entropy(
     time_series: ArrayLike,
     *,
-    wavelet: Wavelet = "db4",
+    wavelet: Wavelet = Wavelet.DB4,
     levels: SupportsIndex | None = None,
     normalize: bool = False,
 ) -> float:
@@ -235,8 +252,8 @@ def wavelet_entropy(
     ----------
     time_series : np.ndarray | list
         1D series of finite values.
-    wavelet : {"db1", ..., "db10"}, default="db4"
-        Daubechies wavelet, where db1 is the Haar wavelet.
+    wavelet : Wavelet, default=Wavelet.DB4
+        Daubechies wavelet, DB1 (Haar) to DB10.
     levels : int, optional
         Number of decomposition levels (>= 2). Defaults to the largest useful number,
         floor(log2(n / (filter length - 1))), as pywt.dwt_max_level.

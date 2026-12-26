@@ -13,7 +13,7 @@ from typing import SupportsFloat
 import numpy as np
 
 from pyentrp._common.validation import FloatArray, check_order
-from pyentrp.distributions.distribution import Distribution  # noqa: TC001 - runtime annotation
+from pyentrp.distributions.distribution import Distribution, DistributionStatus
 
 
 def _require_total_outcomes(distribution: Distribution) -> int:
@@ -59,7 +59,7 @@ def shannon(distribution: Distribution, *, normalize: bool = False) -> float:
 
     """
     total_outcomes = _require_total_outcomes(distribution) if normalize else None
-    if distribution.status != "ok":
+    if distribution.status != DistributionStatus.OK:
         return 0.0
     return _normalize_bits(shannon_bits(_positive_probabilities(distribution)), total_outcomes)
 
@@ -89,7 +89,7 @@ def renyi(distribution: Distribution, *, q: SupportsFloat = 2.0, normalize: bool
     """
     q = check_order(q)
     total_outcomes = _require_total_outcomes(distribution) if normalize else None
-    if distribution.status != "ok":
+    if distribution.status != DistributionStatus.OK:
         return 0.0
     p = _positive_probabilities(distribution)
     if len(p) < 2:
@@ -145,7 +145,7 @@ def tsallis(distribution: Distribution, *, q: SupportsFloat = 2.0, normalize: bo
     """
     q = check_order(q)
     total_outcomes = _require_total_outcomes(distribution) if normalize else None
-    if distribution.status != "ok":
+    if distribution.status != DistributionStatus.OK:
         return 0.0
     p = _positive_probabilities(distribution)
     if len(p) < 2:
@@ -175,7 +175,7 @@ def jensen_shannon_complexity(distribution: Distribution) -> float:
 
     """
     total_outcomes = _require_total_outcomes(distribution)
-    if distribution.status != "ok" or total_outcomes <= 1:
+    if distribution.status != DistributionStatus.OK or total_outcomes <= 1:
         return 0.0
     p = distribution.probabilities
     p = p[p > 0]
@@ -226,7 +226,7 @@ def disequilibrium(distribution: Distribution, *, normalize: bool = False) -> fl
 
     """
     total_outcomes = _require_total_outcomes(distribution)
-    if distribution.status != "ok" or total_outcomes <= 1:
+    if distribution.status != DistributionStatus.OK or total_outcomes <= 1:
         return 0.0
     p = distribution.probabilities
     p = p[p > 0]

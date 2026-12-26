@@ -3,15 +3,28 @@
 from __future__ import annotations
 
 import math
-from typing import Literal, get_args
+from enum import Enum, StrEnum
 
 import numpy as np
 from numpy.typing import ArrayLike  # noqa: TC002 - runtime annotation
 
 from pyentrp._common.signal import as_float_without_integer_offset
-from pyentrp._common.validation import check_choice, validate_series
+from pyentrp._common.validation import validate_series
 
-Symbolization = Literal["median", "mean", "none"]
+
+class Symbolization(StrEnum):
+    """How Lempel-Ziv complexity turns samples into symbols.
+
+    - MEDIAN: 1 above the median of the series, else 0.
+    - MEAN: 1 above the mean of the series, else 0.
+    - NONE: every distinct value is a symbol of its own.
+    """
+
+    MEDIAN = "median"
+    MEAN = "mean"
+    NONE = "none"
+
+    __repr__ = Enum.__str__
 
 
 def lempel_ziv_phrases(symbols: list[int]) -> int:
@@ -68,7 +81,7 @@ def lempel_ziv_phrases(symbols: list[int]) -> int:
 def lempel_ziv_complexity(
     time_series: ArrayLike,
     *,
-    symbolize: Symbolization = "median",
+    symbolize: Symbolization = Symbolization.MEDIAN,
     normalize: bool = True,
 ) -> float:
     """Calculate Lempel-Ziv complexity (LZ76) from the number of new phrases in the symbol sequence.
@@ -81,9 +94,9 @@ def lempel_ziv_complexity(
     ----------
     time_series : np.ndarray | list
         1D series of finite values.
-    symbolize : {"median", "mean", "none"}, default="median"
-        Binarize at the median or the mean (values above it are 1), or use the values themselves as
-        symbols (for data that are already symbolic).
+    symbolize : Symbolization, default=Symbolization.MEDIAN
+        MEDIAN and MEAN binarize at that value (values above it are 1). NONE uses the values themselves as symbols,
+        for data that are already symbolic.
     normalize : bool, default=True
         If True, return c * log_k(n) / n for n symbols from an alphabet of k, which is close to 1 for a random
         sequence. If False, return the number of phrases c.
@@ -108,20 +121,20 @@ def lempel_ziv_complexity(
 
     Examples
     --------
-    >>> lempel_ziv_complexity([0, 0, 0, 1, 1, 0, 1, 0, 1, 1], symbolize="none", normalize=False)
+    >>> lempel_ziv_complexity([0, 0, 0, 1, 1, 0, 1, 0, 1, 1], symbolize=Symbolization.NONE, normalize=False)
     4.0
 
     """
-    check_choice("symbolize", symbolize, get_args(Symbolization))
+    symbolize = Symbolization(symbolize)
     x = validate_series(time_series, keep_integer=True)
     if len(x) == 0:
         raise ValueError("time_series must not be empty.")
 
-    if symbolize == "none":
+    if symbolize == Symbolization.NONE:
         symbols = np.unique(x, return_inverse=True)[1].ravel()
     else:
         x = as_float_without_integer_offset(x)
-        threshold = np.median(x) if symbolize == "median" else np.mean(x)
+        threshold = np.median(x) if symbolize == Symbolization.MEDIAN else np.mean(x)
         symbols = (x > threshold).astype(np.int64)
     # Labels are contiguous, but a rounded mean can encode every sample as 1.
     alphabet = np.ptp(symbols) + 1

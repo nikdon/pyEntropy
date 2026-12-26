@@ -31,10 +31,10 @@ from .approximate import TemplatewiseMatches, TemplatewiseMatching, approximate_
 from .bubble import bubble_entropy
 from .conditional import corrected_conditional_entropy
 from .cosine_similarity import cosine_similarity_entropy
-from .dispersion import DispersionPatterns, dispersion_entropy, reverse_dispersion_entropy
-from .distance import DistanceHistogram, distribution_entropy
-from .fuzzy import FuzzyTemplateMatches, FuzzyTemplateMatching, fuzzy_entropy
-from .lempel_ziv import lempel_ziv_complexity
+from .dispersion import DispersionMapping, DispersionPatterns, dispersion_entropy, reverse_dispersion_entropy
+from .distance import BinRule, DistanceHistogram, distribution_entropy
+from .fuzzy import FuzzyStatus, FuzzyTemplateMatches, FuzzyTemplateMatching, fuzzy_entropy
+from .lempel_ziv import Symbolization, lempel_ziv_complexity
 from .permutation import (
     AmplitudeWeights,
     OrdinalPatterns,
@@ -44,29 +44,38 @@ from .permutation import (
     statistical_complexity,
     weighted_permutation_entropy,
 )
-from .range import range_entropy
-from .sample import TemplateMatches, TemplateMatching, sample_entropy
+from .range import RangeMethod, range_entropy
+from .sample import SampleStatus, TemplateMatches, TemplateMatching, sample_entropy
 from .shannon import shannon_entropy
-from .slope import SlopePatterns, slope_entropy
-from .spectral import PowerSpectrum, spectral_entropy
+from .slope import SlopeFrequency, SlopePatterns, slope_entropy
+from .spectral import PowerSpectrum, SpectrumMethod, spectral_entropy
 from .svd import SingularSpectrum, svd_entropy
-from .wavelet import WaveletEnergy, wavelet_entropy
+from .wavelet import Wavelet, WaveletEnergy, wavelet_entropy
 
 __all__ = [
     "AmplitudeWeights",
+    "BinRule",
+    "DispersionMapping",
     "DispersionPatterns",
     "DistanceHistogram",
+    "FuzzyStatus",
     "FuzzyTemplateMatches",
     "FuzzyTemplateMatching",
     "OrdinalPatterns",
     "PowerSpectrum",
+    "RangeMethod",
+    "SampleStatus",
     "SingularSpectrum",
+    "SlopeFrequency",
     "SlopePatterns",
+    "SpectrumMethod",
+    "Symbolization",
     "TemplateMatches",
     "TemplateMatching",
     "TemplatewiseMatches",
     "TemplatewiseMatching",
     "VarianceWeights",
+    "Wavelet",
     "WaveletEnergy",
     "amplitude_aware_permutation_entropy",
     "approximate_entropy",

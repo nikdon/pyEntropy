@@ -193,7 +193,7 @@ A statistic that needs the original series therefore has a `fit` method. It take
 same settings. To compute the setting for each derived series instead, say so:
 
 ```{testcode}
-derived = pe.TemplateMatching(tolerance=pe.StandardDeviationTolerance(0.2, reference="derived"))
+derived = pe.TemplateMatching(tolerance=pe.StandardDeviationTolerance(0.2, reference=pe.ToleranceReference.DERIVED))
 for statistic in (pe.TemplateMatching(), derived):
     print(pe.multiscale(x, measure=pe.Measure(statistic, pe.entropy_rate), scales=range(1, 6)).round(2))
 ```

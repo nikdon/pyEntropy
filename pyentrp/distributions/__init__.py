@@ -13,7 +13,7 @@ Read ``distribution.py`` first. To write a new function of a distribution, follo
 build a new statistic of patterns, start from `window_codes` and `pattern_distribution` in ``patterns.py``.
 """
 
-from .distribution import Distribution
+from .distribution import Distribution, DistributionKind, DistributionStatus
 from .estimators import additive_smoothing, chao_shen, james_stein, miller_madow
 from .information import disequilibrium, jensen_shannon_complexity, renyi, shannon, tsallis
 from .patterns import PatternSequence
@@ -21,6 +21,8 @@ from .pooling import mean_distribution, pooled_counts
 
 __all__ = [
     "Distribution",
+    "DistributionKind",
+    "DistributionStatus",
     "PatternSequence",
     "additive_smoothing",
     "chao_shen",

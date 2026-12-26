@@ -31,6 +31,16 @@ pe.dispersion_entropy(x, mapping="normal")  # error
 pe.spectral_entropy(x, method="fft")  # error
 pe.DispersionPatterns(mapping="normal")  # error
 
+# the string of a choice: it runs, but the parameter takes the enum
+pe.dispersion_entropy(x, mapping="linear")  # error
+pe.spectral_entropy(x, method="welch")  # error
+pe.coarse_grain(x, scale=2, method="variance")  # error
+pe.StandardDeviationTolerance(reference="derived")  # error
+pe.WaveletEnergy(wavelet="db2")  # error
+pe.DistanceHistogram(bins="rice")  # error
+
+pe.DerivedSeries(x, kind="mean")  # error
+
 # unknown keyword
 pe.sample_entropy(x, mm=2)  # error
 pe.permutation_entropy(x, dimension=3)  # error

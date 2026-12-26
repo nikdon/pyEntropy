@@ -11,7 +11,7 @@ from __future__ import annotations
 import inspect
 from collections.abc import Callable  # noqa: TC003 - resolve annotations at runtime
 from functools import wraps
-from typing import Any, Literal, ParamSpec, TypeVar, cast
+from typing import Any, ParamSpec, TypeVar
 
 import numpy as np
 from numpy.typing import ArrayLike, NDArray  # noqa: TC002 - resolve annotations at runtime
@@ -249,7 +249,10 @@ def fuzzy_entropy(
     return pe.fuzzy_entropy(time_series, m=m, tolerance=tolerance, exponent=n)
 
 
-@_deprecated("pe.dispersion_entropy(x, classes=classes, m=order, delay=delay, mapping=mapping, normalize=normalize)")
+@_deprecated(
+    "pe.dispersion_entropy(x, classes=classes, m=order, delay=delay, "
+    "mapping=pe.DispersionMapping(mapping), normalize=normalize)"
+)
 def dispersion_entropy(
     time_series: ArrayLike,
     classes: int = 3,
@@ -268,6 +271,6 @@ def dispersion_entropy(
         classes=check_integer("classes", classes, 2),
         m=check_integer("order", order, 1),
         delay=check_integer("delay", delay, 1),
-        mapping=cast("Literal['ncdf', 'linear']", mapping),
+        mapping=pe.DispersionMapping(mapping),
         normalize=normalize,
     )

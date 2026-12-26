@@ -17,7 +17,7 @@ from typing import SupportsFloat
 import numpy as np
 
 from pyentrp._common.validation import FloatArray  # noqa: TC001 - runtime annotation
-from pyentrp.distributions.distribution import BINCOUNT_MAX_PATTERNS, Distribution, Outcomes
+from pyentrp.distributions.distribution import BINCOUNT_MAX_PATTERNS, Distribution, DistributionKind, Outcomes
 from pyentrp.distributions.information import shannon
 
 
@@ -51,7 +51,7 @@ def _over_all_outcomes(distribution: Distribution, counts: FloatArray) -> tuple[
 def _estimated(distribution: Distribution, p: FloatArray, outcomes: Outcomes | None) -> Distribution:
     return Distribution._from_owned(
         p,
-        "probabilities",
+        DistributionKind.PROBABILITIES,
         outcomes,
         distribution.total_outcomes,
         operator.index(np.count_nonzero(p)),

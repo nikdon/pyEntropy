@@ -217,7 +217,7 @@ def _benchmark_corrected_conditional_entropy(data: BenchmarkData):
 
 @bench("spectral_entropy (welch)")
 def _benchmark_spectral_entropy(data: BenchmarkData):
-    return pe.spectral_entropy(data.series, method="welch")
+    return pe.spectral_entropy(data.series, method=pe.SpectrumMethod.WELCH)
 
 
 @bench("svd_entropy (m 3)")

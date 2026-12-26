@@ -13,7 +13,8 @@ from __future__ import annotations
 
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
-from typing import Generic, Literal, Protocol, SupportsFloat, SupportsIndex, TypeVar, cast, overload
+from enum import Enum, StrEnum
+from typing import Generic, Protocol, SupportsFloat, SupportsIndex, TypeVar, cast, overload
 
 import numpy as np
 from numpy.typing import ArrayLike  # noqa: TC002 - resolve annotations at runtime
@@ -25,7 +26,20 @@ S = TypeVar("S")
 R = TypeVar("R", bound=float | dict[str, float])
 T = TypeVar("T")
 
-Kind = Literal["mean", "variance", "difference"]
+
+class SeriesKind(StrEnum):
+    """What a derived series holds.
+
+    - MEAN: samples or means, in the unit of the input.
+    - VARIANCE: variances, in that unit squared.
+    - DIFFERENCE: half differences, centered on 0.
+    """
+
+    MEAN = "mean"
+    VARIANCE = "variance"
+    DIFFERENCE = "difference"
+
+    __repr__ = Enum.__str__
 
 
 @dataclass(frozen=True, slots=True)
@@ -38,8 +52,8 @@ class DerivedSeries:
         The samples, read-only.
     scale : int
         Number of input samples per derived sample: the scale factor of Costa et al.
-    kind : {"mean", "variance", "difference"}
-        "mean" keeps the unit of the input, "variance" has that unit squared, and "difference" (a half difference) is
+    kind : SeriesKind
+        MEAN keeps the unit of the input, VARIANCE has that unit squared, and DIFFERENCE (a half difference) is
         centered on 0.
     offset : int
         Zero-based index of the first sample of the input that is used.
@@ -50,7 +64,7 @@ class DerivedSeries:
 
     series: Series
     scale: int = 1
-    kind: Kind = "mean"
+    kind: SeriesKind = SeriesKind.MEAN
     offset: int = 0
     position: int = 0
 
@@ -81,7 +95,7 @@ class FittedStatistic(Generic[S]):
     compute: Callable[[DerivedSeries], S]
     min_length: int = 1
     pool: Callable[[Sequence[S]], S] | None = None
-    check_kind: Callable[[Kind], None] | None = field(default=None, kw_only=True)
+    check_kind: Callable[[SeriesKind], None] | None = field(default=None, kw_only=True)
     location_invariant: bool = field(default=False, kw_only=True)
 
 

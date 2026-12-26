@@ -35,7 +35,7 @@ print(symbols, dict(counts))
 
 p = np.array(list(counts.values())) / len(patterns)
 print(round(-np.sum(p * np.log2(p)), 2))
-de = pe.dispersion_entropy(x, classes=3, m=2, mapping="linear")
+de = pe.dispersion_entropy(x, classes=3, m=2, mapping=pe.DispersionMapping.LINEAR)
 print(round(de, 2))
 ```
 
@@ -45,8 +45,8 @@ abcabcabcb {'ab': 3, 'bc': 3, 'ca': 2, 'cb': 1}
 1.89
 ```
 
-The example uses bands of equal width between the smallest and the largest value (`mapping="linear"`). A value on a
-boundary belongs to the higher class, and the largest value belongs to the highest class. The default, `mapping="ncdf"`,
+The example uses bands of equal width between the smallest and the largest value (`mapping=pe.DispersionMapping.LINEAR`). A value on a
+boundary belongs to the higher class, and the largest value belongs to the highest class. The default, `DispersionMapping.NCDF`,
 places the boundaries at the quantiles of a normal distribution with the mean and the standard deviation of the series.
 The classes of a normally distributed signal are then about equally frequent, and outliers have less influence on the
 boundaries.
@@ -62,8 +62,8 @@ number of symbols, and `m` is the length of a pattern.
   default and 216 with 6 classes. With 3 classes, white noise gives a normalized entropy of 0.99 for 270 samples. With 6
   classes it gives 0.89 for 200 samples and 0.99 for about 2,000.
 - **Limitation:** outliers lower the result. Three spikes of 30 in 1,000 samples of white noise lower the default
-  normalized result from 1.00 to 0.87. With `mapping="linear"` the spikes widen the bands, nearly all other samples fall
-  into one class, and the result is 0.02. Without spikes, `"linear"` gives 0.72 for normally distributed noise, whose
+  normalized result from 1.00 to 0.87. With `DispersionMapping.LINEAR` the spikes widen the bands, nearly all other samples fall
+  into one class, and the result is 0.02. Without spikes, `LINEAR` gives 0.72 for normally distributed noise, whose
   extreme values are rare, and 1.00 for uniformly distributed noise.
 
 ## Reverse dispersion entropy
@@ -76,7 +76,7 @@ sum to 23/81. The sum of the squared differences equals the sum of the squares m
 
 - **Use:** a measure that is near 0 for white noise and increases with regularity. With `normalize=True`, a signal with
   a single pattern gives 1.
-- **Limitation:** outliers raise the result. With `mapping="linear"` and three spikes, white noise gives 0.95, or 0.98
+- **Limitation:** outliers raise the result. With `DispersionMapping.LINEAR` and three spikes, white noise gives 0.95, or 0.98
   with `normalize=True`. A high value normally indicates a regular signal, the opposite of dispersion entropy.
 
 ## Slope entropy
@@ -95,7 +95,7 @@ patterns of two symbols. One pattern occurs twice, so the entropy is 2.75 bits.
   maximum is 4.6 bits.
 - **Definition:** the original algorithm divides the pattern counts by the number of distinct patterns, not by the
   number of windows. Its result is not an entropy and depends on the length of the series: 1,000 samples of white noise
-  give about -119. Pass `frequency="patterns"` to reproduce published values.
+  give about -119. Pass `frequency=pe.SlopeFrequency.PATTERNS` to reproduce published values.
 - **Limitation:** `gamma` and `delta` depend on the unit of the signal. An example is a sine wave with an amplitude of
   1, a period of 50 samples and noise with a standard deviation of 0.2. Multiplying the signal by 10 changes the result
   from 2.0 to 3.6 bits. Scale the signal first, or derive the thresholds from its differences.
@@ -151,13 +151,13 @@ entropy of single symbols.
 
 - **Use:** short series. For white noise the normalized value lies between 0.94 and 0.97 for lengths from 30 to 5,000
   samples. A sine wave gives 0.01.
-- **Limitation:** outliers widen the bands, as with `mapping="linear"` in dispersion entropy. Three spikes of 30 in
+- **Limitation:** outliers widen the bands, as with `DispersionMapping.LINEAR` in dispersion entropy. Three spikes of 30 in
   1,000 samples of white noise lower the result from 1.4 to 0.06 nats.
 
 ## Lempel-Ziv complexity
 
 {func}`~pyentrp.lempel_ziv_complexity` uses two symbols: 1 for a sample above the median and 0 for all others
-(`symbolize="median"`). It divides the sequence into **phrases**. Each phrase is the shortest segment that has not
+(`Symbolization.MEDIAN`, the default). It divides the sequence into **phrases**. Each phrase is the shortest segment that has not
 occurred before. A regular sequence repeats earlier segments and has few phrases.
 
 The example gives the sequence `0010110010`. Its four phrases are `0`, `01`, `011` and `0010`, where the end of the

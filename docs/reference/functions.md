@@ -134,6 +134,50 @@ This package says what each measure computes from one series.
    weighted_permutation_entropy
 ```
 
+## Choices of settings
+
+A parameter with a few named choices takes one of these enums, such as
+`pe.spectral_entropy(x, method=pe.SpectrumMethod.WELCH)`. The value of a member is its name in lower case. A function
+also takes that string at run time, but a type checker reports it.
+
+```{eval-rst}
+.. currentmodule:: pyentrp
+.. autosummary::
+   :toctree: generated
+   :nosignatures:
+   :template: base.rst
+
+   BinRule
+   CoarseGraining
+   DispersionMapping
+   RangeMethod
+   SlopeFrequency
+   SpectrumMethod
+   Symbolization
+   ToleranceReference
+   Wavelet
+```
+
+## Kinds and statuses of values
+
+A value of the library says what it was made from, and whether it is usable, with one of these enums. `derived.kind`
+tells a statistic what a derived series holds.
+
+```{eval-rst}
+.. currentmodule:: pyentrp
+.. autosummary::
+   :toctree: generated
+   :nosignatures:
+   :template: base.rst
+
+   SeriesKind
+   DistributionKind
+   DistributionStatus
+   SampleStatus
+   FuzzyStatus
+   MultiscaleStatus
+```
+
 ## Distributions: `distributions/`
 
 This package says how often each outcome occurs.
@@ -243,4 +287,4 @@ They are public, but they are not in `pyentrp`. Import each one from its module:
 | `pyentrp.template_matching.tolerance` | `fit_matching`, `check_tolerance` | calibrate a tolerance on the original series, and check the setting |
 | `pyentrp.template_matching.search` | `count_matches`, `count_matches_per_template` | count template matches, in total or for each template |
 | `pyentrp.template_matching.search` | `log_match_ratio` | the entropy rate from the counts of matches of length m and m + 1, with its warning |
-| `pyentrp.typing` | `Series`, `Kind`, `WindowWeights`, `Tolerance`, `ToleranceReference`, `CoarseGraining`, `DispersionMapping`, `BinRule`, `RangeMethod`, `Symbolization`, `SlopeFrequency`, `SpectrumMethod`, `Wavelet` | annotations for the types in the signatures |
+| `pyentrp.typing` | `Series`, `WindowWeights`, `Tolerance` | annotations for the types in the signatures |

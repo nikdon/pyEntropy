@@ -21,7 +21,7 @@ Every check must agree to 1e-12. Known differences, all from conventions rather 
 - Range entropy vs EntropyHub: EntropyHub never matches identical templates (0/0); pyentrp counts them as matches.
 - Corrected conditional entropy vs EntropyHub: EntropyHub uses the single patterns of length L - 1 and divides
   by N instead of the number of patterns.
-- Slope entropy vs EntropyHub: EntropyHub divides by the number of distinct patterns, which is frequency="patterns"
+- Slope entropy vs EntropyHub: EntropyHub divides by the number of distinct patterns, which is SlopeFrequency.PATTERNS
   here, not the default.
 - Variance coarse-graining vs EntropyHub's "generalized" MSE: EntropyHub uses the biased variance (ddof=0); the
   paper uses the unbiased one.
@@ -190,7 +190,7 @@ def new_measure_cases(x):
     levels = (math.degrees(math.atan(1e-3)), 45.0)
     yield (
         "SlopEn m=4",
-        pe.slope_entropy(x, m=4, frequency="patterns"),
+        pe.slope_entropy(x, m=4, frequency=pe.SlopeFrequency.PATTERNS),
         {"EntropyHub": lambda: EH.SlopEn(x, m=4, Lvls=levels, Logx=2, Norm=False)[-1]},
     )
     yield (
@@ -200,11 +200,15 @@ def new_measure_cases(x):
     )
     yield (
         "SpecEn welch nperseg=128",
-        pe.spectral_entropy(x, fs=100, method="welch", nperseg=128),
+        pe.spectral_entropy(x, fs=100, method=pe.SpectrumMethod.WELCH, nperseg=128),
         {"antropy": lambda: ant.spectral_entropy(x, 100, method="welch", nperseg=128)},
     )
     yield "SVD entropy m=4", pe.svd_entropy(x, m=4), {"antropy": lambda: ant.svd_entropy(x, order=4)}
-    yield "wavelet entropy db4", pe.wavelet_entropy(x, wavelet="db4"), {"pywt": lambda: wavelet_reference(x, "db4")}
+    yield (
+        "wavelet entropy db4",
+        pe.wavelet_entropy(x, wavelet=pe.Wavelet.DB4),
+        {"pywt": lambda: wavelet_reference(x, "db4")},
+    )
     yield (
         "hierarchical SampEn, 3 levels",
         pe.hierarchical(x, measure=pe.Measure(pe.TemplateMatching(m=2, tolerance=r), pe.entropy_rate), depth=3),

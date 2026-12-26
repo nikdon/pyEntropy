@@ -32,9 +32,9 @@ the k coarse-grained series that have enough samples. It applies the functional 
 
 ## Parameters at higher scales
 
-| Measure | Averages | Half differences (`hierarchical`) | `coarse_graining="variance"` |
+| Measure | Averages | Half differences (`hierarchical`) | `coarse_graining=pe.CoarseGraining.VARIANCE` |
 |---|---|---|---|
-| Sample, approximate and fuzzy entropy | Tolerance from the original series by default | Tolerance from the original series by default | Explicit tolerance in squared units or `StandardDeviationTolerance(reference="derived")` |
+| Sample, approximate and fuzzy entropy | Tolerance from the original series by default | Tolerance from the original series by default | Explicit tolerance in squared units or `StandardDeviationTolerance(reference=ToleranceReference.DERIVED)` |
 | Dispersion and reverse dispersion entropy | Original class boundaries | Original spread centered on zero | Class boundaries from the variances |
 | Spectral entropy | Original `fs` divided by the scale | Frequency bands raise `ValueError` because differences mirror the frequency axis | Original `fs` divided by the scale |
 
@@ -47,7 +47,7 @@ A scale whose highest frequency is below the upper edge of the requested
 
 ## Variance instead of mean
 
-`coarse_graining="variance"` replaces each block with its unbiased variance to
+`coarse_graining=pe.CoarseGraining.VARIANCE` replaces each block with its unbiased variance to
 analyze volatility across scales. The variance of one sample is undefined, so
 scale 1 yields NaN. A tolerance relative to the standard deviation of the original signal is
 in a different unit from variance and raises `ValueError`.
@@ -70,16 +70,17 @@ The arrays are read-only. The status is one of these values:
 
 | Status | Meaning |
 |---|---|
-| `"ok"` | the value of the statistic is usable |
-| `"too_short"` | the derived series is shorter than the statistic accepts |
-| `"insufficient_data"` | the statistic or the functional raised `InsufficientDataError` |
-| `"undefined_variance"` | the variance at scale 1 |
-| `"no_matches_m"`, `"no_matches_m1"` | sample entropy: no templates of m samples match (NaN), or none of m + 1 samples (inf) |
-| `"zero_similarity"` | fuzzy entropy: a mean similarity is 0 (NaN) |
-| `"empty"`, `"zero_weight"` | a distribution without observations, or with observations that all have weight 0 |
+| `MultiscaleStatus.OK` | the value of the statistic is usable |
+| `MultiscaleStatus.TOO_SHORT` | the derived series is shorter than the statistic accepts |
+| `MultiscaleStatus.INSUFFICIENT_DATA` | the statistic or the functional raised `InsufficientDataError` |
+| `MultiscaleStatus.UNDEFINED_VARIANCE` | the variance at scale 1 |
+| `SampleStatus.NO_MATCHES_M`, `SampleStatus.NO_MATCHES_M1` | sample entropy: no templates of m samples match (NaN), or none of m + 1 samples (inf) |
+| `FuzzyStatus.ZERO_SIMILARITY` | fuzzy entropy: a mean similarity is 0 (NaN) |
+| `DistributionStatus.EMPTY`, `DistributionStatus.ZERO_WEIGHT` | a distribution without observations, or with observations that all have weight 0 |
 
-The last four statuses come from the `status` of the value of the statistic. A value of your own without a `status`
-attribute is `"ok"`. For `composite_multiscale`, the status is `"ok"` if it is for every offset, else the first other
+`status` holds strings, which compare equal to these members, as in `result.status == pe.MultiscaleStatus.TOO_SHORT`.
+The last three rows come from the `status` of the value of the statistic. A value of your own without
+a `status` attribute is OK. For `composite_multiscale`, the status is OK if it is for every offset, else the first other
 status.
 
 ```{testcode}

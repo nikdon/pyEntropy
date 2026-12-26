@@ -17,7 +17,7 @@ import numpy as np
 from numpy.typing import ArrayLike, NDArray
 
 if TYPE_CHECKING:
-    from collections.abc import Collection, Iterable
+    from collections.abc import Iterable
 
 
 FloatArray = NDArray[np.float64]
@@ -87,12 +87,6 @@ def check_integer(name: str, value: SupportsIndex, minimum: int, maximum: int | 
     if maximum is not None and value > maximum:
         raise ValueError(f"{name} must be an integer <= {maximum}.")
     return value
-
-
-def check_choice(name: str, value: str, choices: Collection[str]) -> None:
-    """Raise ValueError if a named option is unknown, because it might silently select another method."""
-    if value not in choices:
-        raise ValueError(f"{name} must be one of {', '.join(map(repr, choices))}.")
 
 
 def is_integer(value: object) -> TypeGuard[int | np.integer[Any]]:

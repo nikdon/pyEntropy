@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Literal, SupportsFloat, SupportsIndex, get_args
+from enum import Enum, StrEnum
+from typing import SupportsFloat, SupportsIndex
 
 import numpy as np
 from numpy.typing import ArrayLike  # noqa: TC002 - runtime annotation
@@ -13,7 +14,6 @@ from pyentrp._common.validation import (
     FloatArray,
     IntArray,
     Series,
-    check_choice,
     check_integer,
     settle,
 )
@@ -24,7 +24,18 @@ from pyentrp.distributions.patterns import pattern_distribution, window_codes
 from pyentrp.distributions.pooling import mean_distribution
 from pyentrp.measure import DerivedSeries, FittedStatistic, compute_statistic
 
-SlopeFrequency = Literal["windows", "patterns"]
+
+class SlopeFrequency(StrEnum):
+    """What slope entropy divides each pattern count by.
+
+    - WINDOWS: the number of windows, which gives probabilities.
+    - PATTERNS: the number of distinct patterns, as in the original algorithm.
+    """
+
+    WINDOWS = "windows"
+    PATTERNS = "patterns"
+
+    __repr__ = Enum.__str__
 
 
 def slope_symbols(x: FloatArray, gamma: float, delta: float) -> IntArray:
@@ -79,15 +90,14 @@ class SlopePatterns:
         return pattern_distribution(codes, None, 5 ** (self.m - 1), ("slope", self.m, self.gamma, self.delta))
 
 
-def slope_pattern_entropy(patterns: Distribution, *, frequency: SlopeFrequency = "windows") -> float:
+def slope_pattern_entropy(patterns: Distribution, *, frequency: SlopeFrequency = SlopeFrequency.WINDOWS) -> float:
     """Return the functional of slope entropy in bits, -sum p log2 p over the pattern frequencies p.
 
-    "windows" divides each pattern count by the number of windows, which is the Shannon entropy. "patterns" divides by
+    WINDOWS divides each pattern count by the number of windows, which is the Shannon entropy. PATTERNS divides by
     the number of distinct patterns, as in the original algorithm, see `slope_entropy`.
 
     """
-    check_choice("frequency", frequency, get_args(SlopeFrequency))
-    if frequency == "windows":
+    if SlopeFrequency(frequency) == SlopeFrequency.WINDOWS:
         return shannon(patterns)
     # The counts divided by the number of distinct patterns do not sum to 1, so this is no entropy of a distribution.
     counts, _ = observations(patterns)
@@ -103,7 +113,7 @@ def slope_entropy(
     m: SupportsIndex = 3,
     gamma: SupportsFloat = 1.0,
     delta: SupportsFloat = 1e-3,
-    frequency: SlopeFrequency = "windows",
+    frequency: SlopeFrequency = SlopeFrequency.WINDOWS,
 ) -> float:
     """Calculate slope entropy (SlopEn): the entropy of the patterns of small and large differences.
 
@@ -122,9 +132,9 @@ def slope_entropy(
         Threshold between small and large slopes (gamma > delta). A gamma of 1 is a 45 degree slope.
     delta : float, default=1e-3
         Threshold for a flat step (delta >= 0).
-    frequency : {"windows", "patterns"}, default="windows"
-        What each pattern count is divided by. "windows" is the number of windows, which gives probabilities.
-        "patterns" is the number of distinct patterns, as in the original algorithm. Its results may be negative and
+    frequency : SlopeFrequency, default=SlopeFrequency.WINDOWS
+        What each pattern count is divided by. WINDOWS is the number of windows, which gives probabilities.
+        PATTERNS is the number of distinct patterns, as in the original algorithm. Its results may be negative and
         depend on the length of the series, so use it only to compare with values from the literature.
 
     Returns
@@ -148,16 +158,16 @@ def slope_entropy(
     Examples
     --------
     The series is the worked example in Appendix A of Cuesta-Frau (2019), which reports 5.29 (truncated).
-    Only ``frequency="patterns"`` reproduces that value:
+    Only ``frequency=SlopeFrequency.PATTERNS`` reproduces that value:
 
     >>> x = [8.2, 8.1, 4.4, 3.6, 5.3, 5.4, 8.3, 1.9, 3.7, 8.6, 9.6, 9, 6, 8.7, 6.7, 3.3, 2,
     ...      2.5, 2.7, 4.6, 9.1, 1, 3.1, 1.7, 4.1, 3.8, 6.4, 1.3, 5.7, 3.4, 2.4, 2.1, 4.2]
     >>> round(slope_entropy(x, m=3), 4)
     3.5389
-    >>> round(slope_entropy(x, m=3, frequency="patterns"), 4)
+    >>> round(slope_entropy(x, m=3, frequency=SlopeFrequency.PATTERNS), 4)
     5.2967
 
     """
     statistic = SlopePatterns(m=m, gamma=gamma, delta=delta)
-    check_choice("frequency", frequency, get_args(SlopeFrequency))
+    frequency = SlopeFrequency(frequency)
     return slope_pattern_entropy(compute_statistic(time_series, statistic), frequency=frequency)

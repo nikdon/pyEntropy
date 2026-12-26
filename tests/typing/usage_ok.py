@@ -19,19 +19,19 @@ grid = [1, 2, 4, np.int64(5)]
 a: float = pe.sample_entropy(x)
 b: float = pe.sample_entropy(y, m=1, tolerance=0.5)
 c: float = pe.sample_entropy(x, m=2, tolerance=0.2 * np.std(x))
-d: float = pe.dispersion_entropy(x, classes=6, m=2, mapping="linear", fluctuation=True)
+d: float = pe.dispersion_entropy(x, classes=6, m=2, mapping=pe.DispersionMapping.LINEAR, fluctuation=True)
 e: float = pe.fuzzy_entropy(x, m=2, tolerance=0.2 * np.std(x), exponent=2)
 f: float = pe.approximate_entropy(x, m=2)
-g: float = pe.range_entropy(x, m=2, tolerance=0.2, method="approximate")
-h: float = pe.distribution_entropy(x, m=2, bins="sturges")
+g: float = pe.range_entropy(x, m=2, tolerance=0.2, method=pe.RangeMethod.APPROXIMATE)
+h: float = pe.distribution_entropy(x, m=2, bins=pe.BinRule.STURGES)
 i: float = pe.bubble_entropy(x, m=10)
-j: float = pe.spectral_entropy(x, fs=100, method="welch", nperseg=128, band=(1, 10))
+j: float = pe.spectral_entropy(x, fs=100, method=pe.SpectrumMethod.WELCH, nperseg=128, band=(1, 10))
 k: float = pe.shannon_entropy("1112345")
 
 # NumPy integers and floats stand for int and float
 m: float = pe.sample_entropy(x, m=np.int64(2), tolerance=np.float32(0.1))
 n: float = pe.permutation_entropy(x, order=np.int64(3), delay=np.int8(1))
-o: float = pe.spectral_entropy(x, fs=np.float64(100), method="welch", nperseg=np.int32(128))
+o: float = pe.spectral_entropy(x, fs=np.float64(100), method=pe.SpectrumMethod.WELCH, nperseg=np.int32(128))
 
 # the statistic of a statistic, and functions of it
 distribution = pe.compute_statistic(x, pe.OrdinalPatterns(order=4, delay=2))
@@ -75,7 +75,9 @@ mse: NDArray[np.float64] = pe.multiscale(x, measure=matched, scales=grid)
 cmse: NDArray[np.float64] = pe.composite_multiscale(x, measure=fuzzy, scales=grid)
 rcmse: NDArray[np.float64] = pe.refined_composite_multiscale(x, measure=matched, scales=grid)
 totals: NDArray[np.float64] = pe.refined_composite_multiscale(x, measure=single, scales=grid, pool=pe.pooled_counts)
-variance: NDArray[np.float64] = pe.multiscale(x, measure=single, scales=grid, coarse_graining="variance")
+variance: NDArray[np.float64] = pe.multiscale(
+    x, measure=single, scales=grid, coarse_graining=pe.CoarseGraining.VARIANCE
+)
 tree: NDArray[np.float64] = pe.hierarchical(x, measure=approximate, depth=3)
 features: dict[str, NDArray[np.float64]] = pe.multiscale(x, measure=grouped, scales=grid)
 composite_features: dict[str, NDArray[np.float64]] = pe.composite_multiscale(x, measure=grouped, scales=grid)
@@ -121,7 +123,7 @@ adaptive = pe.Measure(AboveMean(), float)
 assert_type(adaptive, pe.Measure[int, float])
 
 # utilities
-coarse: NDArray[np.float64] = pe.coarse_grain(x, scale=2, method="variance")
+coarse: NDArray[np.float64] = pe.coarse_grain(x, scale=2, method=pe.CoarseGraining.VARIANCE)
 embedded: NDArray[np.float64] = pe.time_delay_embedding(x, m=3, delay=np.int64(2)).copy()
 
 relative = pe.sample_entropy([1.0, 2.0, 3.0, 4.0], tolerance=pe.StandardDeviationTolerance(0.1))

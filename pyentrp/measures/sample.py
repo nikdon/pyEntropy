@@ -4,8 +4,9 @@ from __future__ import annotations
 
 from collections.abc import Sequence  # noqa: TC003 - runtime annotation
 from dataclasses import dataclass
+from enum import Enum, StrEnum
 from functools import reduce
-from typing import Literal, SupportsIndex
+from typing import SupportsIndex
 
 import numpy as np
 from numpy.typing import ArrayLike  # noqa: TC002 - runtime annotation
@@ -39,7 +40,19 @@ def count_template_matches(time_series: ArrayLike, sample_length: int, tolerance
     return counts
 
 
-SampleStatus = Literal["ok", "no_matches_m", "no_matches_m1"]
+class SampleStatus(StrEnum):
+    """Whether the sample entropy of `TemplateMatches` is finite.
+
+    - OK: it is finite.
+    - NO_MATCHES_M: no templates of m samples match, so the entropy is NaN.
+    - NO_MATCHES_M1: no templates of m + 1 samples match, so the entropy is inf.
+    """
+
+    OK = "ok"
+    NO_MATCHES_M = "no_matches_m"
+    NO_MATCHES_M1 = "no_matches_m1"
+
+    __repr__ = Enum.__str__
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -78,8 +91,8 @@ class TemplateMatches:
     def status(self) -> SampleStatus:
         """Whether the entropy rate is finite, and if not, which matches are missing."""
         if self.matches_m1:
-            return "ok"
-        return "no_matches_m1" if self.matches_m else "no_matches_m"
+            return SampleStatus.OK
+        return SampleStatus.NO_MATCHES_M1 if self.matches_m else SampleStatus.NO_MATCHES_M
 
     def entropy_rate(self) -> float:
         """Calculate sample entropy ln(B / A) in nats, warning if no template of length m + 1 matches."""

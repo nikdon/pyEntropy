@@ -14,7 +14,7 @@ import numpy as np
 from numpy.typing import NDArray  # noqa: TC002 - runtime annotation
 
 from pyentrp._common.validation import IntArray  # noqa: TC001 - runtime annotation
-from pyentrp.distributions.distribution import Distribution, Outcomes
+from pyentrp.distributions.distribution import Distribution, DistributionKind, DistributionStatus, Outcomes
 
 
 def _shared_definition(distribution: Distribution) -> tuple[object, ...]:
@@ -112,19 +112,21 @@ def mean_distribution(parts: Sequence[Distribution]) -> Distribution:
         # the same probabilities bit for bit, but no counts or weights, as for any other pool
         return Distribution._from_owned(
             first._probabilities,
-            "probabilities",
+            DistributionKind.PROBABILITIES,
             first.outcomes,
             first.total_outcomes,
             first.observed_outcomes,
             first.outcome_space,
         )
-    defined = tuple(part for part in parts if part.status == "ok")
+    defined = tuple(part for part in parts if part.status == DistributionStatus.OK)
     pool = defined or parts
     outcomes, p = _sum_by_outcome(pool, [part._probabilities for part in pool])
     if len(defined) > 1:
         np.divide(p, len(defined), out=p)
     observed = operator.index(np.count_nonzero(p)) if defined else max(part.observed_outcomes for part in parts)
-    return Distribution._from_owned(p, "probabilities", outcomes, first.total_outcomes, observed, first.outcome_space)
+    return Distribution._from_owned(
+        p, DistributionKind.PROBABILITIES, outcomes, first.total_outcomes, observed, first.outcome_space
+    )
 
 
 def pooled_counts(parts: Sequence[Distribution]) -> Distribution:
@@ -148,4 +150,6 @@ def pooled_counts(parts: Sequence[Distribution]) -> Distribution:
     dtype = np.int64 if total < 2.0**63 else np.uint64
     outcomes, sums = _sum_by_outcome(parts, [c.astype(dtype) for c in counts])
     observed = operator.index(np.count_nonzero(sums))
-    return Distribution._from_owned(sums, "counts", outcomes, parts[0].total_outcomes, observed, parts[0].outcome_space)
+    return Distribution._from_owned(
+        sums, DistributionKind.COUNTS, outcomes, parts[0].total_outcomes, observed, parts[0].outcome_space
+    )

@@ -11,7 +11,8 @@ import math
 import operator
 from collections.abc import Callable  # noqa: TC003 - runtime annotation
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any, Literal, SupportsIndex, cast
+from enum import Enum, StrEnum
+from typing import TYPE_CHECKING, Any, SupportsIndex, cast
 
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
@@ -35,8 +36,36 @@ BINCOUNT_MAX_PATTERNS = 1_000_000
 
 
 Outcomes = NDArray[Any]
-DistributionKind = Literal["counts", "weights", "probabilities"]
-DistributionStatus = Literal["ok", "empty", "zero_weight"]
+
+
+class DistributionKind(StrEnum):
+    """What a distribution was made from.
+
+    - COUNTS: the number of observations of each outcome.
+    - WEIGHTS: the weight of each outcome.
+    - PROBABILITIES: the probability of each outcome.
+    """
+
+    COUNTS = "counts"
+    WEIGHTS = "weights"
+    PROBABILITIES = "probabilities"
+
+    __repr__ = Enum.__str__
+
+
+class DistributionStatus(StrEnum):
+    """Whether the probabilities of a distribution are defined, and if not, why.
+
+    - OK: the probabilities are defined.
+    - EMPTY: there are no observations.
+    - ZERO_WEIGHT: there are observations, and all have weight 0.
+    """
+
+    OK = "ok"
+    EMPTY = "empty"
+    ZERO_WEIGHT = "zero_weight"
+
+    __repr__ = Enum.__str__
 
 
 @dataclass(frozen=True, slots=True, init=False, eq=False)
@@ -63,10 +92,11 @@ class Distribution:
         Number of observations of each outcome, if the distribution was made from counts.
     weights : np.ndarray or None
         Weight of each outcome, if the distribution was made from weights.
-    kind : {"counts", "weights", "probabilities"}
-        What the distribution was made from.
-    status : {"ok", "empty", "zero_weight"}
-        Whether the probabilities are defined, and if not, why.
+    kind : DistributionKind
+        What the distribution was made from: COUNTS, WEIGHTS or PROBABILITIES.
+    status : DistributionStatus
+        OK if the probabilities are defined. EMPTY if there are no observations, and ZERO_WEIGHT if there are
+        observations that all have weight 0.
     observed_outcomes : int
         Number of distinct outcomes observed, including those with weight 0.
     support_size : int
@@ -102,8 +132,8 @@ class Distribution:
     @property
     def probabilities(self) -> FloatArray:
         """Probability of each outcome. Raise ValueError if the counts or weights are all zero or missing."""
-        if self.status != "ok":
-            raise ValueError(f"Probabilities are undefined for a distribution with status {self.status!r}.")
+        if self.status != DistributionStatus.OK:
+            raise ValueError(f"Probabilities are undefined for a distribution with status {self.status.value!r}.")
         return self._probabilities
 
     @classmethod
@@ -124,7 +154,7 @@ class Distribution:
                 values = np.asarray(counts, dtype=np.uint64)
         if values.dtype.kind not in "iu":
             raise TypeError("counts must be integers.")
-        return cls._validated(values, "counts", outcomes, total_outcomes, outcome_space)
+        return cls._validated(values, DistributionKind.COUNTS, outcomes, total_outcomes, outcome_space)
 
     @classmethod
     def from_weights(
@@ -136,7 +166,7 @@ class Distribution:
         outcome_space: tuple[object, ...] | str | None = None,
     ) -> Distribution:
         """Construct from finite nonnegative relative weights."""
-        return cls._validated(_real_array(weights), "weights", outcomes, total_outcomes, outcome_space)
+        return cls._validated(_real_array(weights), DistributionKind.WEIGHTS, outcomes, total_outcomes, outcome_space)
 
     @classmethod
     def from_probabilities(
@@ -148,7 +178,9 @@ class Distribution:
         outcome_space: tuple[object, ...] | str | None = None,
     ) -> Distribution:
         """Construct from finite nonnegative probabilities summing to one within 1e-12."""
-        return cls._validated(_real_array(probabilities), "probabilities", outcomes, total_outcomes, outcome_space)
+        return cls._validated(
+            _real_array(probabilities), DistributionKind.PROBABILITIES, outcomes, total_outcomes, outcome_space
+        )
 
     @classmethod
     def _validated(
@@ -179,7 +211,7 @@ class Distribution:
             strictly_increasing = labels.ndim == 1 and np.all(labels[1:] > labels[:-1])
             if not strictly_increasing and len(np.unique(labels, axis=0 if labels.ndim == 2 else None)) != len(labels):
                 raise ValueError("outcomes must be unique.")
-        if kind == "probabilities":
+        if kind == DistributionKind.PROBABILITIES:
             total = float(values.sum())
             if not math.isclose(total, 1.0, rel_tol=0.0, abs_tol=1e-12):
                 raise ValueError("Probabilities must sum to one.")
@@ -187,7 +219,7 @@ class Distribution:
                 values = values / total
         # Each explicitly supplied weight identifies an encountered outcome,
         # even when it is zero. Dense pattern extraction supplies its own count.
-        observed = len(values) if kind == "weights" else operator.index(np.count_nonzero(values))
+        observed = len(values) if kind == DistributionKind.WEIGHTS else operator.index(np.count_nonzero(values))
         return cls._from_owned(values, kind, labels, size, observed, outcome_space)
 
     @classmethod
@@ -201,12 +233,12 @@ class Distribution:
         outcome_space: tuple[object, ...] | str | None,
     ) -> Distribution:
         result = object.__new__(cls)
-        if kind == "probabilities":
+        if kind == DistributionKind.PROBABILITIES:
             probabilities = values.astype(float, copy=False)
         else:
             # Sum integer counts in float to avoid integer overflow. Scale very
             # large weights only when the sum cannot fit in a float.
-            if kind == "counts":
+            if kind == DistributionKind.COUNTS:
                 total = float(values.sum(dtype=float))
             else:
                 with np.errstate(over="ignore"):
@@ -221,13 +253,15 @@ class Distribution:
         if outcomes is not None:
             outcomes = freeze(outcomes)
         support_size = np.count_nonzero(probabilities)
-        status: DistributionStatus = "ok" if support_size else "zero_weight" if observed_outcomes else "empty"
+        status = DistributionStatus.OK
+        if not support_size:
+            status = DistributionStatus.ZERO_WEIGHT if observed_outcomes else DistributionStatus.EMPTY
         # not `settle`: this runs for every distribution, and the direct calls are measurably faster
         object.__setattr__(result, "_probabilities", probabilities)
         object.__setattr__(result, "outcomes", outcomes)
         object.__setattr__(result, "total_outcomes", total_outcomes)
-        object.__setattr__(result, "counts", values_view if kind == "counts" else None)
-        object.__setattr__(result, "weights", values_view if kind == "weights" else None)
+        object.__setattr__(result, "counts", values_view if kind == DistributionKind.COUNTS else None)
+        object.__setattr__(result, "weights", values_view if kind == DistributionKind.WEIGHTS else None)
         object.__setattr__(result, "kind", kind)
         object.__setattr__(result, "status", status)
         object.__setattr__(result, "observed_outcomes", observed_outcomes)

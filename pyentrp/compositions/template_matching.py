@@ -122,9 +122,10 @@ def distribution_entropy(
         Embedding dimension (m >= 1).
     delay : int, default=1
         Time delay between the samples of a template.
-    bins : int or {"sturges", "rice", "sqrt"}, default=512
-        Number of bins (>= 2), or a rule applied to the number of distances. 512 is the choice of the
-        original paper.
+    bins : int or BinRule, default=512
+        Number of bins (>= 2), or a rule applied to the number n of distances: STURGES (log2(n) + 1), RICE
+        (2 * n ** (1 / 3)) or SQRT (sqrt(n)). 512 is the choice
+        of the original paper.
     normalize : bool, default=True
         Divide by log2 of the number of bins, as in the original paper, so the result is between 0 and 1.
 
