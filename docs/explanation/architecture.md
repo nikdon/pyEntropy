@@ -90,7 +90,7 @@ distributions/       --> _common/
 measure.py           --> _common/
 _common/             --> nothing else in pyentrp
 
-typing.py            --> measures/permutation.py, measure.py, _common/
+typing.py            --> the files that define the types of the public signatures
 entropy.py           --> pyentrp, measures/sample.py, _common/
 __init__.py          --> the packages above and measure.py, not typing.py or entropy.py
 ```
@@ -102,7 +102,7 @@ __init__.py          --> the packages above and measure.py, not typing.py or ent
   `template_matching/`.
 - `distributions/`, `template_matching/` and `measure.py` do not import `measures/` or `scales/`.
 - `distributions/` and `template_matching/` do not import each other.
-- Only `scales/` and `pyentrp/__init__.py` import `scales/`. Only `pyentrp/__init__.py` may import `entropy.py`.
+- Only `scales/`, `pyentrp/__init__.py` and `typing.py` import `scales/`. Only `pyentrp/__init__.py` may import `entropy.py`.
 
 ## Key decisions
 
@@ -127,7 +127,7 @@ formulas. Each value therefore has an `entropy_rate` method, and {func}`~pyentrp
 statistic and are plain functions.
 
 **What the underscore of `_common` means.** You need not read this package to understand the library. It holds input
-checks, warnings and operations on windows of samples. Its two public names, {class}`~pyentrp.InsufficientDataError` and
+checks, warnings, the arrays of batches and operations on windows of samples. Its two public names, {class}`~pyentrp.InsufficientDataError` and
 {func}`~pyentrp.time_delay_embedding`, are also in `pyentrp`. Import them from there. The other packages are
 open to import, and [Public names](../contributing.md#public-names) says which names are stable.
 

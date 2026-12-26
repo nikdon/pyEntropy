@@ -209,4 +209,4 @@ They are public, but they are not in `pyentrp`. Import each one from its module:
 | `pyentrp.template_matching.tolerance` | `fit_matching`, `check_tolerance` | calibrate a tolerance on the original series, and check the setting |
 | `pyentrp.template_matching.search` | `count_matches`, `count_matches_per_template` | count template matches, in total or for each template |
 | `pyentrp.template_matching.search` | `log_match_ratio` | the entropy rate from the counts of matches of length m and m + 1, with its warning |
-| `pyentrp.typing` | `Series`, `Kind`, `WindowWeights` | annotations for code that extends the package |
+| `pyentrp.typing` | `Series`, `Kind`, `WindowWeights`, `Tolerance`, `ToleranceReference`, `CoarseGraining`, `DispersionMapping`, `BinRule`, `RangeMethod`, `Symbolization`, `SlopeFrequency`, `SpectrumMethod`, `Wavelet` | annotations for the types in the signatures |

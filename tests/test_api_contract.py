@@ -269,7 +269,8 @@ class TestPackages(unittest.TestCase):
 
     def test_nothing_depends_on_the_procedures_or_the_2_x_api(self):
         self.assert_no_import(
-            lambda module: module != "pyentrp" and not inside(module, "scales"), lambda name: inside(name, "scales")
+            lambda module: module not in ("pyentrp", "pyentrp.typing") and not inside(module, "scales"),
+            lambda name: inside(name, "scales"),
         )
         self.assert_no_import(lambda module: module != "pyentrp", lambda name: inside(name, "entropy"))
 
