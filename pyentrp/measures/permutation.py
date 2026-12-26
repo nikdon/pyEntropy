@@ -87,7 +87,7 @@ def variance_weights(x: FloatArray, order: int, delay: int) -> FloatArray:
     """Return weights proportional to the variance of every window (embedding vector).
 
     They are computed from the differences to the first sample, so a constant offset does not change them.
-    All windows share a binary scale so that the largest differences can be squared safely, even if larger
+    All windows share a binary scale, so that squaring the largest differences does not overflow, even if larger
     signal values appear in other windows.
 
     """
@@ -262,7 +262,7 @@ class OrdinalPatterns:
         return weights
 
     def _outcome_space(self) -> tuple[object, ...]:
-        """Define the outcomes. Only distributions with an equal outcome space can be pooled."""
+        """Define the outcomes. Pooling distributions with different outcome spaces raises ValueError."""
         return ("ordinal", self.order, self.delay, "stable", self.weights)
 
 
@@ -275,7 +275,7 @@ def permutation_entropy(
 ) -> float:
     """Calculate permutation entropy (PE): the entropy of the ordinal patterns of short windows.
 
-    Each window of `order` samples gives an ordinal pattern: the order of its values, whatever their size. Equal
+    Each window of `order` samples gives an ordinal pattern: the ranking of its values, whatever their size. Equal
     values are ranked by position. Permutation entropy is the entropy of the distribution of these patterns.
 
     Parameters
@@ -288,8 +288,7 @@ def permutation_entropy(
     delay : int, default=1
         Time delay between the samples of a pattern.
     normalize : bool, default=False
-        If True, divide by log2(factorial(order)), the largest entropy for that many patterns.
-        The result is then between 0 and 1.
+        Divide by log2(factorial(order)), the largest entropy for that many patterns, so the result is between 0 and 1.
 
     Returns
     -------
@@ -302,7 +301,7 @@ def permutation_entropy(
     TypeError
         If order or delay is not an integer.
     ValueError
-        If order or delay is below 1, order is above 20.
+        If order or delay is below 1, or order is above 20.
         If time_series is not 1D, contains non-finite values or has fewer than (order - 1) * delay + 1
         samples.
 
@@ -342,20 +341,19 @@ def weighted_permutation_entropy(
 ) -> float:
     """Calculate weighted permutation entropy (WPE), which weights each window by its variance.
 
-    Like permutation entropy, but each window adds its variance, not 1, to its ordinal pattern. Windows with
-    large changes then count more than small fluctuations, such as noise around a flat signal.
+    It is permutation entropy in which each window adds its variance, not 1, to the count of its ordinal pattern.
+    Windows with large changes then count more than small fluctuations, such as noise around a flat signal.
 
     Parameters
     ----------
     time_series : list | np.ndarray
         1D series of finite values.
     order : int, default=2
-        Pattern length (1 <= order <= 20). Permutation entropy has another default, 3.
+        Pattern length (1 <= order <= 20). The default of `permutation_entropy` is 3.
     delay : int, default=1
         Time delay between the samples of a pattern.
     normalize : bool, default=False
-        If True, divide by log2(factorial(order)), the largest entropy for that many patterns.
-        The result is then between 0 and 1.
+        Divide by log2(factorial(order)), the largest entropy for that many patterns, so the result is between 0 and 1.
 
     Returns
     -------
@@ -368,7 +366,7 @@ def weighted_permutation_entropy(
     TypeError
         If order or delay is not an integer.
     ValueError
-        If order or delay is below 1, order is above 20.
+        If order or delay is below 1, or order is above 20.
         If time_series is not 1D, contains non-finite values or has fewer than (order - 1) * delay + 1
         samples.
 
@@ -407,7 +405,7 @@ def amplitude_aware_permutation_entropy(
 ) -> float:
     """Calculate amplitude-aware permutation entropy (AAPE), which weights each window by its values and steps.
 
-    Like weighted permutation entropy, each window adds its weight, not 1, to its ordinal pattern.
+    As in weighted permutation entropy, each window adds a weight, not 1, to the count of its ordinal pattern.
     The weight of a window x_0 .. x_(order-1) mixes its mean absolute value and its mean absolute step:
     ``A / order * sum |x_k| + (1 - A) / (order - 1) * sum |x_k - x_(k-1)|``. The weight makes the measure
     sensitive to the amplitude and to spikes, which plain permutation entropy ignores.
@@ -421,11 +419,9 @@ def amplitude_aware_permutation_entropy(
     delay : int, default=1
         Time delay between the samples of a pattern.
     amplitude : float, default=0.5
-        A in [0, 1]: the share of the mean absolute value in the weight; the rest goes to the mean
-        absolute step.
+        A in [0, 1], the share of the mean absolute value in the weight. The rest goes to the mean absolute step.
     normalize : bool, default=False
-        If True, divide by the largest entropy that factorial(order) patterns allow, so the result is between
-        0 and 1.
+        Divide by log2(factorial(order)), the largest entropy for that many patterns, so the result is between 0 and 1.
 
     Returns
     -------

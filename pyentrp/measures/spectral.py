@@ -43,8 +43,8 @@ def one_sided_power(segments: FloatArray, window: FloatArray) -> FloatArray:
 class PowerSpectrum:
     """The power at each frequency of a series, or at those inside a band.
 
-    The outcomes label the frequencies in the units of `fs`. If adjacent frequencies cannot be represented
-    distinctly in float64, the distribution uses implicit bin indices. The statistic has no default pool.
+    The outcomes label the frequencies in the units of `fs`. If float64 does not tell adjacent
+    frequencies apart, the distribution uses implicit bin indices. The statistic has no default pooling function.
 
     Attributes
     ----------
@@ -148,8 +148,8 @@ def spectral_entropy(
     time_series : np.ndarray | list
         1D series of finite values, with at least two samples.
     fs : float, default=1.0
-        Sampling frequency, in Hz. Only used to express `band`; the entropy itself does not depend on it.
-        The multiscale methods take the one of the original series.
+        Sampling frequency in Hz. It only sets the units of `band`, and the entropy does not depend on it. The
+        multiscale procedures take the fs of the original series.
     method : {"periodogram", "welch"}, default="periodogram"
         Spectrum estimate.
     nperseg : int, optional

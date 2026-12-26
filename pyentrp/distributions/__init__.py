@@ -1,16 +1,16 @@
-"""Distributions of outcomes and functions of them.
+"""Distributions and functions of a distribution.
 
-A statistic such as `OrdinalPatterns` in `pyentrp.measures` computes a `Distribution` from a series. Information
-measures turn a distribution into a number. Estimators for few observations return a distribution or an entropy.
+For example, `OrdinalPatterns` in `pyentrp.measures` counts each ordinal pattern in a series and returns a
+`Distribution`. A function such as `shannon` then turns the `Distribution` into a number.
 
 - ``distribution.py``: `Distribution`, the counts, weights or probabilities of outcomes.
-- ``patterns.py``: patterns of the windows of a series, and `PatternSequence`, their order in time.
+- ``patterns.py``: patterns of the windows of a series, and `PatternSequence`, the patterns in time order.
 - ``information.py``: entropies and other functions of a distribution.
-- ``estimators.py``: estimators of probabilities and entropy for few observations.
-- ``pooling.py``: one distribution from those of several series.
+- ``estimators.py``: estimators for few observations. Each returns a new `Distribution` or an entropy.
+- ``pooling.py``: functions that combine the distributions of several series into one.
 
-Read ``distribution.py`` first. Write a new function of a distribution like `shannon` in ``information.py``. Build a
-statistic of patterns with `window_codes` and `pattern_distribution` from ``patterns.py``.
+Read ``distribution.py`` first. To write a new function of a distribution, follow `shannon` in ``information.py``. To
+build a new statistic of patterns, start from `window_codes` and `pattern_distribution` in ``patterns.py``.
 """
 
 from .distribution import Distribution

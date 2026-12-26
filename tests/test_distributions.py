@@ -1,4 +1,4 @@
-"""Distribution and pattern behavior independent of multiscale orchestration."""
+"""Distributions and patterns, tested apart from the multiscale procedures."""
 
 import math
 import pickle

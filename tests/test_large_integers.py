@@ -62,7 +62,7 @@ class TestLargeIntegerOffset(unittest.TestCase):
                     np.testing.assert_allclose(function(BIG, measure=measure, **options), expected, rtol=1e-12)
 
     def test_hierarchical_keeps_the_level_of_the_averages(self):
-        """A function of the series sees the level in the averages and exact half differences."""
+        """Give a function of a series the averages at their original level, and exact half differences."""
         x = 2**60 + np.array([0, 4096, 8192, 12288])
         np.testing.assert_array_equal(pe.hierarchical(x, depth=2, func=np.max), [2**60 + 12288, 2**60 + 10240, -2048])
         odd = 2**60 + np.array([0, 2, 4, 6])

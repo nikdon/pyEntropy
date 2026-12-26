@@ -1,16 +1,16 @@
 """Entropy and complexity measures of time series.
 
 Import functions and classes from ``pyentrp``, type aliases from ``pyentrp.typing`` and the 2.x API from
-``pyentrp.entropy``.
+``pyentrp.entropy``. The modules and packages are:
 
-- ``measure.py``: `Measure`, a statistic of a series and a functional of its value. Read it first.
+- ``measure.py``: `Measure`, which computes a statistic of a series and turns the result into a number. Read it first.
 - ``measures/``: entropy and complexity measures of one series.
-- ``distributions/``: distributions of outcomes and functions of them.
-- ``template_matching/``: matching of templates within a tolerance.
+- ``distributions/``: distributions and functions of a distribution.
+- ``template_matching/``: the search for similar windows of a series.
 - ``scales/``: measures across time scales.
-- ``typing.py``: types for annotations.
+- ``typing.py``: types to use in type hints.
 - ``entropy.py``: the deprecated 2.x API.
-- ``_common/``: input checks, signal operations and batches of series.
+- ``_common/``: helpers that check input and process signals.
 """
 
 from ._common import InsufficientDataError, time_delay_embedding

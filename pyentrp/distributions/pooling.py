@@ -130,8 +130,7 @@ def mean_distribution(parts: Sequence[Distribution]) -> Distribution:
 def pooled_counts(parts: Sequence[Distribution]) -> Distribution:
     """Add the observation counts of distributions with the same outcomes.
 
-    A distribution with more observations has more influence than in `mean_distribution`. Distributions without counts
-    raise ValueError.
+    Unlike `mean_distribution`, it gives a distribution with more observations more influence.
 
     Raises
     ------

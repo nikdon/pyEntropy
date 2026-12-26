@@ -1,7 +1,7 @@
 """The result of a multiscale procedure with diagnostics.
 
-A procedure returns a `MultiscaleResult` with ``diagnostics=True``: the values, and behind each one the value of the
-statistic and the status.
+With ``diagnostics=True``, a procedure returns a `MultiscaleResult`. It holds the results and, for each of them, the
+value of the statistic and a status.
 """
 
 from __future__ import annotations
@@ -19,7 +19,7 @@ from pyentrp._common.validation import FloatArray  # noqa: TC001 - runtime annot
 
 @dataclass(frozen=True, slots=True, eq=False)
 class MultiscaleResult:
-    """The values of a procedure and, behind each of them, the value of the statistic and the status.
+    """The results of a procedure and, for each of them, the value of the statistic and a status.
 
     The arrays are read-only. Each has the batch shape followed by one axis along `coordinates`.
 
@@ -28,13 +28,15 @@ class MultiscaleResult:
     values : np.ndarray or dict of str to np.ndarray
         What the procedure returns without diagnostics.
     statistics : np.ndarray of object
-        The value of the statistic behind each value, or None if there is none. `composite_multiscale` has a tuple
-        with one for each offset, and `refined_composite_multiscale` has the pooled one.
+        The value of the statistic behind each result, or None if there is none. For `composite_multiscale` it is a
+        tuple with one value per offset. For `refined_composite_multiscale` it is the pooled value.
     status : np.ndarray of str
-        "too_short", "insufficient_data", "undefined_variance", or the `status` of the value of the statistic, which
-        is "ok" if it has none. A tuple is "ok" if all of its items are, else it has the first other status.
+        "too_short", "insufficient_data", "undefined_variance", or the `status` attribute of the value of the
+        statistic ("ok" if the value has none). For a tuple it is "ok" if every item is, and otherwise the first status
+        that is not "ok".
     n_samples : np.ndarray of int
-        Length of the derived series, of the first one if there are several, and 0 if there is none.
+        Length of the derived series, or of the first one if there are several. A series that is too short still
+        reports its length, and "undefined_variance" reports 0.
     coordinates : tuple of int
         The scales, or the node positions of `hierarchical`.
 

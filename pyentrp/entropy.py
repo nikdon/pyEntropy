@@ -1,7 +1,7 @@
 """The deprecated 2.x API, translated to version 3.
 
-Code written for 2.x, ``from pyentrp import entropy as ent``, keeps its names, signatures, defaults and results.
-Every function warns with DeprecationWarning and names its replacement; in these expressions ``pe`` is ``pyentrp``.
+Code that uses ``from pyentrp import entropy as ent`` keeps the names, signatures, defaults and results of 2.x. Every
+function warns with DeprecationWarning and names its replacement. In these expressions ``pe`` is ``pyentrp``.
 
 The few differences, mostly for degenerate input, are listed in ``docs/how-to/migrate-from-2.md``.
 """
@@ -135,8 +135,8 @@ def shannon_entropy(time_series: ArrayLike) -> np.float64:
 def sample_entropy(time_series: ArrayLike, sample_length: int, tolerance: float | None = None) -> NDArray[np.float64]:
     """Return the sample entropy in nats of every template length up to `sample_length`.
 
-    Entry k is -log(N[k + 1] / N[k]), where N[k] counts the pairs of windows of `sample_length` samples whose first
-    k values differ by less than the tolerance, and N[0] = n (n - 1) / 2. The tolerance defaults to 0.1 * std.
+    Entry k is -log(N[k + 1] / N[k]). N[k] counts the pairs of windows of `sample_length` samples whose first k values
+    differ by less than the tolerance, and N[0] = n (n - 1) / 2. The tolerance defaults to 0.1 * std.
     """
     return _sample_entropies(_series(time_series), sample_length, _tolerance(time_series, tolerance))
 

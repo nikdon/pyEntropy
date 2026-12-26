@@ -6,7 +6,7 @@
     python benchmarks/bench.py --json results.json     # also save raw timings
     python benchmarks/bench.py --no-isolate            # run everything in this process (faster, for debugging)
 
-Each case runs in its own fresh Python process (single-threaded BLAS), so one case cannot affect another through
+Each case runs in its own fresh Python process (single-threaded BLAS), so no case affects another through
 memory layout, caches or leftover allocations. Timing uses `timeit`. Case definitions and shared inputs live in
 `benchmarks/cases.py`.
 """
@@ -121,7 +121,7 @@ def fmt(t: float | None) -> str:
 
 
 def cpu_name() -> str:
-    """Human-readable CPU model, e.g. 'Apple M3 Pro' or 'Intel(R) Core(TM) i7-1185G7'."""
+    """Return the CPU model in readable form, e.g. 'Apple M3 Pro' or 'Intel(R) Core(TM) i7-1185G7'."""
     try:
         if sys.platform == "darwin":
             return subprocess.check_output(["sysctl", "-n", "machdep.cpu.brand_string"], text=True).strip()
@@ -136,7 +136,7 @@ def cpu_name() -> str:
 
 
 def provenance_warnings() -> list[str]:
-    """Catch the two ways a benchmark can silently measure something other than the checkout it sits in."""
+    """Catch the two ways a benchmark silently measures something other than the checkout it sits in."""
     root = Path(__file__).resolve().parent.parent
     code = Path(pe.__file__).resolve()
     problems = []

@@ -1,8 +1,8 @@
-"""Input checks, signal operations and batches of series.
+"""Helpers that check input and process signals.
 
 - ``validation.py``: checks of series and settings, warnings and `InsufficientDataError`.
 - ``signal.py``: windows, `time_delay_embedding` and scaling.
-- ``batch.py``: the rows of a batch, result arrays and views that protect the input.
+- ``batch.py``: handling of several series in one array, and views that protect the input.
 
 Import `time_delay_embedding` and `InsufficientDataError` from ``pyentrp``, not from this private package.
 """

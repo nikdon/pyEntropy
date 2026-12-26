@@ -13,7 +13,7 @@ Features = dict[str, FloatArray]
 
 
 def read_only_view(x: Series) -> Series:
-    """Return a view that cannot change the array of the caller."""
+    """Return a read-only view, so that the array of the caller stays as it is."""
     if not x.flags.writeable:
         return x
     view = x.view()
@@ -30,7 +30,7 @@ def batch_series(time_series: ArrayLike, axis: SupportsIndex) -> NDArray[Any]:
 
 
 def as_scalar(value: SupportsFloat) -> float:
-    """Convert a real number, and reject an array even if it has one element."""
+    """Return a real number as a float. Reject an array with one or more dimensions, even if it has one element."""
     if isinstance(value, np.ndarray) and value.ndim:
         raise TypeError("A measure must end with a function that returns one real number.")
     return float(value)

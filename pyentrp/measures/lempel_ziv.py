@@ -17,10 +17,9 @@ Symbolization = Literal["median", "mean", "none"]
 def lempel_ziv_phrases(symbols: list[int]) -> int:
     """Count the phrases of the Lempel-Ziv (1976) parsing of a sequence of symbols, in O(n).
 
-    Each new phrase is the shortest substring starting where the previous one ended that cannot be
-    copied from the text before its last character (Kaspar & Schuster 1987). Whether the current phrase
-    can still be copied is answered by a suffix automaton of the text read so far, extended one symbol
-    at a time.
+    A new phrase starts where the previous one ended. It is the shortest such substring that does not occur in the text
+    before its last symbol (Kaspar & Schuster 1987). A suffix automaton of the text read so far, extended one symbol at
+    a time, tells whether the current phrase still occurs.
 
     """
     transitions: list[dict[int, int]] = [{}]
@@ -76,8 +75,7 @@ def lempel_ziv_complexity(
 
     The series is turned into symbols and parsed into the phrases of Lempel & Ziv (1976). Each phrase
     starts where the previous one ended and is the shortest substring that does not occur in the sequence
-    before its last symbol. The number of phrases grows with the amount of new patterns, so it is higher
-    for more random sequences.
+    before its last symbol. More new patterns give more phrases, so random sequences have a higher count.
 
     Parameters
     ----------

@@ -1,7 +1,7 @@
 """Information measures: functions of a distribution that return a number.
 
-`shannon`, `renyi` and `tsallis` are entropies, `jensen_shannon_complexity` and `disequilibrium` compare a distribution
-with the uniform one, and `shannon_bits` is the entropy of a plain array of probabilities.
+`shannon`, `renyi` and `tsallis` are entropies. `jensen_shannon_complexity` and `disequilibrium` compare a distribution
+with the uniform one. `shannon_bits` is the entropy of a plain array of probabilities.
 """
 
 from __future__ import annotations
@@ -49,8 +49,8 @@ def _power_sum_change(p: FloatArray, offset: float) -> float:
 def shannon(distribution: Distribution, *, normalize: bool = False) -> float:
     """Return Shannon entropy in bits, optionally divided by log2 of `total_outcomes`.
 
-    It takes a distribution. `shannon_entropy` takes a series and gives the entropy of the distribution of its values.
-    The result is 0.0 if the probabilities are undefined.
+    For a series, use `shannon_entropy`, which returns the entropy of the distribution of its values. The result is 0.0
+    if the probabilities are undefined.
 
     Raises
     ------
@@ -70,7 +70,7 @@ def renyi(distribution: Distribution, *, q: SupportsFloat = 2.0, normalize: bool
     Parameters
     ----------
     distribution : Distribution
-        Its outcomes and probabilities.
+        The distribution of the outcomes.
     q : float, default=2
         A finite number > 0 other than 1.
     normalize : bool, default=False
@@ -126,7 +126,7 @@ def tsallis(distribution: Distribution, *, q: SupportsFloat = 2.0, normalize: bo
     Parameters
     ----------
     distribution : Distribution
-        Its outcomes and probabilities.
+        The distribution of the outcomes.
     q : float, default=2
         A finite number > 0 other than 1.
     normalize : bool, default=False
@@ -165,8 +165,8 @@ def tsallis(distribution: Distribution, *, q: SupportsFloat = 2.0, normalize: bo
 def jensen_shannon_complexity(distribution: Distribution) -> float:
     """Return normalized Shannon entropy times normalized Jensen-Shannon divergence from uniform.
 
-    It takes a distribution. `statistical_complexity` takes a series and applies this to its ordinal patterns. The
-    result is 0.0 if the probabilities are undefined.
+    For a series, use `statistical_complexity`, which applies this function to the distribution of the ordinal patterns.
+    The result is 0.0 if the probabilities are undefined.
 
     Raises
     ------
@@ -198,9 +198,9 @@ def jensen_shannon_complexity(distribution: Distribution) -> float:
 def disequilibrium(distribution: Distribution, *, normalize: bool = False) -> float:
     """Return the disequilibrium D: the squared distance from the uniform distribution over all outcomes.
 
-    D = sum (p_i - 1 / N) ** 2 over all N = `total_outcomes` outcomes, also those with probability 0 (Lopez-Ruiz et al.
-    1995). Rosso et al. use the same word for their normalized Jensen-Shannon divergence, which is a factor of
-    `jensen_shannon_complexity`.
+    D = sum (p_i - 1 / N) ** 2 over all N = `total_outcomes` outcomes, including those with probability 0
+    (Lopez-Ruiz et al. 1995). Rosso et al. use the same word for their normalized Jensen-Shannon
+    divergence, which is a factor of `jensen_shannon_complexity`.
 
     Parameters
     ----------

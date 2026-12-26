@@ -1,11 +1,11 @@
 """Estimators of probabilities and of entropy from few observations.
 
-The plug-in estimate, the entropy of the relative frequencies, is too low when the observations are few for the
-number of outcomes. Every function here needs the number of observations, so it takes a distribution with counts.
+The plug-in estimate of the entropy is the entropy of the relative frequencies. It is too low when there are few
+observations for the number of outcomes. Every function here needs the number of observations, so it takes a
+distribution with counts.
 
-`additive_smoothing` and `james_stein` are probability estimators: they return a new distribution. `miller_madow` and
-`chao_shen` are estimators of the Shannon entropy: they return a number. `miller_madow` is a bias correction of the
-plug-in estimate.
+`additive_smoothing` and `james_stein` estimate probabilities and return a new distribution. `miller_madow` and
+`chao_shen` estimate the Shannon entropy and return a number.
 """
 
 from __future__ import annotations
@@ -62,7 +62,7 @@ def _estimated(distribution: Distribution, p: FloatArray, outcomes: Outcomes | N
 def additive_smoothing(distribution: Distribution, *, pseudocount: SupportsFloat = 1.0) -> Distribution:
     """Estimate probabilities by additive smoothing: add a pseudocount c to the count of every outcome.
 
-    With n_i observations of outcome i, N in total and K outcomes, ``p_i = (n_i + c) / (N + c K)``. This is the
+    With n_i observations of outcome i, N in total and K outcomes, ``p_i = (n_i + c) / (N + c K)``. The estimate is the
     mean of the posterior under a symmetric Dirichlet prior. c = 1 is Laplace's rule, and c = 1/2 the estimator
     of Krichevsky and Trofimov.
 
@@ -103,7 +103,8 @@ def james_stein(distribution: Distribution) -> Distribution:
 
     With the frequencies ``f_i = n_i / N`` over K outcomes, ``p_i = lambda / K + (1 - lambda) f_i``. The
     intensity is estimated from the data, ``lambda = (1 - sum f_i ** 2) / ((N - 1) sum (1 / K - f_i) ** 2)``,
-    and clipped to [0, 1]. It is 1 for a single observation, which says nothing about the variance.
+    and clipped to [0, 1]. With a single observation lambda is 1, because one observation says nothing about the
+    variance.
 
     Parameters
     ----------
@@ -144,8 +145,8 @@ def james_stein(distribution: Distribution) -> Distribution:
 def miller_madow(distribution: Distribution) -> float:
     """Return the Miller-Madow estimate of the Shannon entropy in bits, the plug-in estimate with a bias correction.
 
-    To the plug-in entropy it adds ``(m - 1) / (2 N)`` nats, converted to bits, where N is the number of
-    observations and m the number of outcomes that were observed.
+    It adds ``(m - 1) / (2 N)`` nats, converted to bits, to the plug-in entropy. N is the number of observations and m
+    the number of outcomes that were observed.
 
     Parameters
     ----------
@@ -155,7 +156,7 @@ def miller_madow(distribution: Distribution) -> float:
     Returns
     -------
     entropy : float
-        The corrected entropy in bits. It can be above log2 of `total_outcomes`.
+        The corrected entropy in bits. It may exceed log2 of `total_outcomes`.
 
     Raises
     ------
@@ -188,7 +189,7 @@ def chao_shen(distribution: Distribution) -> float:
     Returns
     -------
     entropy : float
-        The estimated entropy in bits. It can be above log2 of `total_outcomes`.
+        The estimated entropy in bits. It may exceed log2 of `total_outcomes`.
 
     Raises
     ------

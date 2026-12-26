@@ -51,9 +51,9 @@ def prepare_centered_T(x: FloatArray, m: int, n_vectors: int, inv_tol: float) ->
 def compute_phi(cent_T: FloatArray | None, exponent: float, chunk_size: int = 32) -> float:
     """Return the mean of exp(-d ** exponent) over all pairs of distinct vectors.
 
-    d is the Chebyshev distance between two columns of `cent_T`, the output of `prepare_centered_T`. For None, all
-    distances are 0 and the mean is 1.
-    `chunk_size` is the number of vectors compared at once with all later ones.
+    d is the Chebyshev distance between two columns of `cent_T`, the output of `prepare_centered_T`. If `cent_T` is
+    None, all distances are 0 and the mean is 1. `chunk_size` is the number of vectors compared at once with all later
+    ones.
 
     """
     if cent_T is None:
@@ -115,7 +115,7 @@ class FuzzyTemplateMatches:
     """Mean similarities of the centered templates of m and of m + 1 samples, used for fuzzy entropy.
 
     A pooled value holds the sums of the similarities and of `n_samples` over the pooled series. Only the ratio of the
-    two similarities enters the entropy rate.
+    two similarities enters the entropy rate, so the sums give the same result as the means.
 
     Attributes
     ----------
@@ -147,7 +147,7 @@ class FuzzyTemplateMatches:
         return "ok" if self.similarity_m and self.similarity_m1 else "zero_similarity"
 
     def entropy_rate(self) -> float:
-        """Calculate fuzzy entropy in nats, warning and returning NaN if a similarity is zero."""
+        """Calculate fuzzy entropy in nats. Warn and return NaN if a similarity is zero."""
         if self.status != "ok":
             warn("Fuzzy similarity degrees vanished to zero. Returning NaN.", RuntimeWarning)
             return math.nan
@@ -234,9 +234,9 @@ def fuzzy_entropy(
 ) -> float:
     """Calculate fuzzy entropy (FuzzyEn): sample entropy with a degree of similarity instead of a binary match.
 
-    Fuzzy entropy characterizes the regularity of a time series. It replaces
-    the Heaviside step boundary of sample entropy with a continuous
-    exponential membership function and centers each template on its mean.
+    Fuzzy entropy measures the regularity of a time series. Where sample entropy counts a pair as a match or not,
+    fuzzy entropy gives each pair a similarity from a continuous exponential membership function. It also centers each
+    template on its mean.
 
     Parameters
     ----------
@@ -246,20 +246,18 @@ def fuzzy_entropy(
         Embedding dimension: templates of length m are compared with templates of
         length m + 1.
     tolerance : float or StandardDeviationTolerance, optional
-        Positive tolerance r, a number being in the units of the series, used in
-        ``exp(-(d / r)**exponent)``, where d is the Chebyshev distance between centered
-        templates. Chen et al. (2007) use ``exp(-d**n / r)`` instead, which
-        depends on the unit of the series; pass ``tolerance=r ** (1 / n)`` and
-        ``exponent=n`` to reproduce it. The default is 0.2 * std(time_series).
+        The tolerance r in ``exp(-(d / r)**exponent)``, where d is the Chebyshev distance between centered templates.
+        A number is in the units of the series. Chen et al. (2007) use ``exp(-d**n / r)``, which depends on the unit of
+        the series. To reproduce it, pass ``tolerance=r ** (1 / n)`` and ``exponent=n``. The default is
+        0.2 * std(time_series) (population std).
     exponent : float, default=2
-        Power n of the scaled distance in the membership function; larger values make the boundary sharper.
+        Power n of the scaled distance in the membership function. Larger values make the boundary sharper.
 
     Returns
     -------
     fuzzyen : float
-        Negative natural logarithm of the ratio of mean similarities for
-        lengths m + 1 and m, in nats. Self-matches are excluded. 0.0 for a
-        constant series, and NaN if either mean similarity vanishes to zero.
+        Fuzzy entropy in nats, ln(s_m / s_m1), where s_m and s_m1 are the mean similarities of the template pairs of
+        length m and m + 1, without self-matches. It is 0.0 for a constant series, and NaN if s_m or s_m1 is zero.
 
     Raises
     ------
@@ -272,7 +270,7 @@ def fuzzy_entropy(
     Warns
     -----
     RuntimeWarning
-        When either mean similarity vanishes to zero; the result is NaN.
+        When either mean similarity is zero. The result is then NaN.
 
     References
     ----------

@@ -1,13 +1,15 @@
 """Template matching: pairs of templates whose Chebyshev distance is within the tolerance r.
 
-Two exact strategies produce the same matches. The banded one sorts the templates by their first value: only
-templates within the tolerance in that value can match, and after sorting they are neighbours, so only a band of
-pairs is compared. It is chosen when that band is small and the series is long enough; otherwise every pair is
-compared. Matches are produced block by block, so callers can count them in total or per template.
+Two exact strategies produce the same matches. The dense one compares every pair of templates. The banded one first
+sorts the templates by their first value. Two templates match only if their first values are within the tolerance, and
+sorting makes such templates neighbours, so only a band of pairs is compared. The banded strategy is chosen when the
+series is long enough and the band is small. Both strategies produce matches block by block, so a caller counts them in
+total or per template.
 
 `match_blocks` is the search, `count_matches` and `count_matches_per_template` count its results, and `entropy_rate`
-is the functional that turns a value of a statistic of matches into an entropy rate. Measures with a distance of their
-own compare all pairs `CHUNK_ROWS` rows at a time.
+is the functional that turns a value of a statistic of matches into an entropy rate. Range and cosine similarity entropy
+use other distances, and distribution entropy needs every distance, not only the matches. These three measures compare
+all pairs themselves, `CHUNK_ROWS` rows at a time.
 """
 
 from __future__ import annotations
@@ -56,7 +58,7 @@ class MatchStatistic(Protocol):
 def entropy_rate(matches: MatchStatistic) -> float:
     """Return the estimate of the entropy rate from a value of a statistic of template matches, in nats.
 
-    The three statistics give three estimates:
+    Each of the three kinds of value gives its own estimate:
 
     - `TemplateMatches`: sample entropy, ln(B / A), with B = `matches_m` and A = `matches_m1`, the template matches of
       length m and of length m + 1. It is inf if A is 0, and NaN if B is 0 too. It estimates the Renyi entropy rate of
@@ -121,7 +123,7 @@ def match_blocks(
     x : np.ndarray
         1D float series.
     length : int
-        Template length L; templates start at 0 .. len(x) - L.
+        Template length L. Templates start at 0 .. len(x) - L.
     tolerance : float
         Two templates match at length k when every one of their first k values differs by
         less than the tolerance (or at most the tolerance, with inclusive=True).
@@ -136,10 +138,9 @@ def match_blocks(
     blocks : iterator of (k, rows, cols, matches, count)
         For each block and length k = 1 .. L while any pair still matches: ``matches[r, c]`` is
         True when the templates at positions ``rows.start + r`` and ``cols.start + c`` match on their first k
-        values, and ``count`` is the number of True entries. Every unordered pair of distinct templates
-        that can match appears in exactly one block, with the row before the column; pairs whose first
-        values are too far apart may be left out. The array is reused: consume it before advancing the
-        iterator.
+        values. ``count`` is the number of True entries. Each matching pair of distinct templates is in exactly
+        one block of rows and columns, with the row before the column. Pairs whose first values are too far apart
+        to match may be in no block. The array is reused, so consume it before advancing the iterator.
 
     """
     n_win = len(x) - length + 1
@@ -158,10 +159,10 @@ def match_blocks(
 
 
 def band_blocks(first: FloatArray, tolerance: float, block_size: int = 64) -> Bands:
-    """Split sorted first values into blocks of rows and the end of the column band of each block.
+    """Split the sorted first values into blocks of rows, and find where the column band of each block ends.
 
-    Row p can only match columns p + 1 .. end - 1, where end is the first value more than the
-    tolerance above row p. The block's end is the one of its last row, which covers all its rows.
+    Row p matches only columns p + 1 .. end - 1, where end is the position of the first value more than the
+    tolerance above that of row p. A block takes the end of its last row, which covers all its rows.
 
     Returns
     -------

@@ -1,7 +1,7 @@
 """Input checks and small tools shared by every part of the library.
 
-`validate_series` and the `check_...` functions reject invalid input with one wording, `warn` points a warning at the
-caller's line, and `InsufficientDataError` says that a series is too short to be measured.
+`validate_series` and the `check_...` functions reject invalid input, with the same wording everywhere. `warn` points a
+warning at the line of the caller. `InsufficientDataError` says that a series is too short to be measured.
 """
 
 from __future__ import annotations
@@ -31,7 +31,7 @@ PACKAGE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__))) + os.s
 
 
 class InsufficientDataError(ValueError):
-    """The series does not hold enough data for the measure; the multiscale methods turn this into NaN."""
+    """The series does not hold enough data for the measure. The multiscale procedures turn this into NaN."""
 
 
 def warn(message: str, category: type[Warning]) -> None:
@@ -43,7 +43,7 @@ def warn(message: str, category: type[Warning]) -> None:
 
 
 def settle(frozen: object, **fields: object) -> None:
-    """Store the validated fields of a frozen dataclass, which its constructor cannot assign directly."""
+    """Store the validated fields of a frozen dataclass, whose constructor does not allow direct assignment."""
     for name, value in fields.items():
         object.__setattr__(frozen, name, value)
 
@@ -68,7 +68,7 @@ def check_length(x: Series, minimum: int) -> None:
 
 
 def check_integer(name: str, value: SupportsIndex, minimum: int, maximum: int | None = None) -> int:
-    """Validate the bounds and return a Python int, so NumPy integers cannot narrow index arithmetic.
+    """Validate the bounds and return a Python int, so that NumPy integers do not narrow index arithmetic.
 
     Raises
     ------
@@ -90,13 +90,13 @@ def check_integer(name: str, value: SupportsIndex, minimum: int, maximum: int | 
 
 
 def check_choice(name: str, value: str, choices: Collection[str]) -> None:
-    """Raise ValueError if a named option is unknown, because it could silently select another method."""
+    """Raise ValueError if a named option is unknown, because it might silently select another method."""
     if value not in choices:
         raise ValueError(f"{name} must be one of {', '.join(map(repr, choices))}.")
 
 
 def as_array(raw: ArrayLike) -> NDArray[Any]:
-    """Recover unsigned integer labels before NumPy rounds mixed integer lists to float."""
+    """Convert to an array. Keep large unsigned integers of a list exact, which NumPy alone would round to float."""
     array = np.asarray(raw)
     if isinstance(raw, (list, tuple)) and array.dtype == np.float64 and np.any(array >= 2**63):
         objects = np.asarray(raw, dtype=object)
@@ -110,10 +110,10 @@ def validate_series(time_series: ArrayLike, keep_integer: Literal[False] = False
 @overload
 def validate_series(time_series: ArrayLike, keep_integer: bool) -> FloatArray | IntArray: ...
 def validate_series(time_series: ArrayLike, keep_integer: bool = False) -> FloatArray | IntArray:
-    """Return the series as a 1D array of floats, after checking that it is 1D and finite.
+    """Check that the series is 1D and finite, and return it as an array of floats.
 
-    With `keep_integer`, integer input keeps its dtype. Use this where values are only compared: float64 cannot
-    tell apart integers above 2**53, such as 2**53 and 2**53 + 1.
+    With `keep_integer`, integer input keeps its dtype. Use this where values are only compared, because
+    float64 rounds integers above 2**53. For example, it makes 2**53 and 2**53 + 1 equal.
 
     Raises
     ------
@@ -154,7 +154,7 @@ def check_order(q: SupportsFloat) -> float:
 
 
 def check_fraction(name: str, value: SupportsFloat, *, closed: bool) -> float:
-    """Return a number between 0 and 1 as a float; `closed` states whether 0 and 1 themselves are allowed.
+    """Return a number between 0 and 1 as a float. `closed` states whether 0 and 1 are allowed.
 
     Raises
     ------

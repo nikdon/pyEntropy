@@ -15,7 +15,7 @@ from pyentrp.distributions.information import shannon_bits
 
 
 def _symbol(value: object) -> object:
-    """Return the value, with one object for every NaN and NaT: they are unequal even to themselves."""
+    """Return math.nan for every NaN and NaT, so that they count as one symbol. Otherwise return the value."""
     missing = isinstance(value, (float, complex, np.inexact, np.datetime64, np.timedelta64)) and value != value  # noqa: PLR0124
     return math.nan if missing else value
 
@@ -29,13 +29,13 @@ def shannon_entropy(time_series: ArrayLike) -> float:
     Parameters
     ----------
     time_series : np.ndarray | list | str | bytes
-        One-dimensional sample data; each distinct value (or character of a string) is a symbol, and so is NaN.
+        1D sample data. Each distinct value, or character of a string, is one symbol, and NaN is a symbol too.
         Values of a list may have different types and need no order. Equal numbers, such as 1 and 1.0, are one symbol.
 
     Returns
     -------
     ent : float
-        The Shannon entropy in bits; 0.0 when only one symbol occurs.
+        The Shannon entropy in bits. It is 0.0 when only one symbol occurs.
 
     Raises
     ------

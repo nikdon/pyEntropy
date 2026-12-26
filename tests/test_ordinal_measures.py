@@ -243,7 +243,7 @@ class TestBubbleEntropy(unittest.TestCase):
 
 class TestOrdinalMeasuresInMultiscale(unittest.TestCase):
     def test_new_measures_work_in_multiscale(self):
-        """Use the new ordinal measures with all three multiscale methods; scale 1 is the measure itself."""
+        """Use the new ordinal measures with all three multiscale procedures. Scale 1 is the measure itself."""
         for measure in (
             pe.Measure(pe.OrdinalPatterns(order=3, weights=pe.AmplitudeWeights()), pe.shannon),
             pe.Measure(pe.OrdinalPatterns(order=4), pe.jensen_shannon_complexity),

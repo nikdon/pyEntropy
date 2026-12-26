@@ -1,12 +1,12 @@
-"""What a measure is made of: a statistic that is computed from a series, and a functional of its value.
+"""A measure is a statistic of a series, followed by a functional that turns the value of the statistic into a number.
 
 ::
 
     series --statistic--> value of the statistic --functional--> number
 
-A `Measure` holds these two parts. A statistic is a function of a series, or an object with a `fit` method if it needs
-to be calibrated on the original series before it is computed from shorter series derived from it. Nothing in this
-module knows a particular statistic, measure or multiscale procedure.
+A `Measure` holds these two parts. A statistic is a function of a series, or an object with a `fit` method. `fit`
+calibrates the statistic on the original series. The calibrated statistic is then computed from that series, or from
+shorter series derived from it. Nothing in this module knows a particular statistic, measure or multiscale procedure.
 """
 
 from __future__ import annotations
@@ -37,9 +37,10 @@ class DerivedSeries:
     series : np.ndarray
         The samples, read-only.
     scale : int
-        Number of input samples per derived sample, the scale factor of Costa et al.
+        Number of input samples per derived sample: the scale factor of Costa et al.
     kind : {"mean", "variance", "difference"}
-        A mean keeps the unit of the input, a variance squares it, and a half difference is centered on zero.
+        "mean" keeps the unit of the input, "variance" has that unit squared, and "difference" (a half difference) is
+        centered on 0.
     offset : int
         Zero-based index of the first sample of the input that is used.
     position : int
@@ -56,23 +57,24 @@ class DerivedSeries:
 
 @dataclass(frozen=True, slots=True)
 class FittedStatistic(Generic[S]):
-    """A statistic whose data-dependent settings are fixed: they were calibrated on one original series.
+    """A statistic calibrated on one original series, so that its data-dependent settings are fixed.
 
     Attributes
     ----------
     compute : callable
         Takes a `DerivedSeries` and returns the value of the statistic for it. It raises ValueError if the settings
-        have no meaning for that kind of series.
+        have no meaning for the kind of that series.
     min_length : int
         Length of the shortest series that `compute` accepts.
     pool : callable or None
         Combines a list of values of the statistic into one, or None if there is no usual way to do it.
     check_kind : callable or None
-        Checks a derived series kind ("mean", "variance", or "difference"). Raise ValueError for an incompatible
-        setting. Multiscale procedures call it even if a series is too short to compute.
+        Takes the kind of a derived series and raises ValueError if the settings do not fit that kind. Multiscale
+        procedures call it even for a series that is too short to compute.
     location_invariant : bool
         Whether adding a constant to the series leaves the value unchanged. Multiscale procedures then subtract a
-        common offset from integers above 2**53 before they coarse-grain, because float64 cannot hold their means.
+        common offset from integers above 2**53 before they coarse-grain, because float64 rounds the means of such
+        integers.
 
     """
 
@@ -92,7 +94,7 @@ class Statistic(Protocol[S]):
 
 
 def fit_statistic(statistic: Statistic[S] | Callable[[Series], S], x: Series) -> FittedStatistic[S]:
-    """Fit a calibrated statistic or adapt a plain function to a writable copy of each series."""
+    """Fit a statistic on a series. A plain function is wrapped so that it gets a writable copy of each series."""
     fit = getattr(statistic, "fit", None)
     if callable(fit):
         return cast("FittedStatistic[S]", fit(x))
@@ -108,7 +110,8 @@ def compute_statistic(time_series: ArrayLike, statistic: Callable[[Series], S]) 
 def compute_statistic(time_series: ArrayLike, statistic: Statistic[S] | Callable[[Series], S]) -> S:
     """Return the value of a statistic for one series.
 
-    Objects with a `fit` method are calibrated first. A plain function gets a writable copy of the validated series.
+    A statistic with a `fit` method is calibrated on the series first. A plain function gets a writable copy of the
+    validated series.
 
     Examples
     --------
@@ -127,9 +130,9 @@ def compute_statistic(time_series: ArrayLike, statistic: Statistic[S] | Callable
 class Measure(Generic[S, R]):
     """A statistic and the functional that turns its value into a number.
 
-    Call a measure with a series, or pass it to a multiscale procedure. It does not depend on any series, so one
-    measure can be used many times. In `Measure[S, R]`, `S` is the type of the statistic's value and `R` is the
-    result for one series.
+    Call a measure with a series, or pass it to a multiscale procedure. A measure holds no data of a series, so one
+    measure serves any number of series. In `Measure[S, R]`, `S` is the type of the value of the statistic and `R` is
+    the type of the result for one series.
 
     Attributes
     ----------

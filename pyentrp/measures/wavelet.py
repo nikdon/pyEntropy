@@ -174,7 +174,7 @@ class WaveletEnergy:
     Attributes
     ----------
     wavelet : {"db1", ..., "db10"}, default="db4"
-        Daubechies wavelet; db1 is the Haar wavelet.
+        Daubechies wavelet, where db1 is the Haar wavelet.
     levels : int, optional
         Number of decomposition levels (>= 2), by default the largest useful number for the length of each series.
 
@@ -236,7 +236,7 @@ def wavelet_entropy(
     time_series : np.ndarray | list
         1D series of finite values.
     wavelet : {"db1", ..., "db10"}, default="db4"
-        Daubechies wavelet; db1 is the Haar wavelet.
+        Daubechies wavelet, where db1 is the Haar wavelet.
     levels : int, optional
         Number of decomposition levels (>= 2). Defaults to the largest useful number,
         floor(log2(n / (filter length - 1))), as pywt.dwt_max_level.

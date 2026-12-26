@@ -15,8 +15,8 @@ from pyentrp._common.validation import InsufficientDataError, IntArray, Series, 
 def inversion_counts(x: Series, m: int, delay: int) -> IntArray:
     """Return the number of inversions (pairs a < b with x_b < x_a) of every window (embedding vector) of `m` samples.
 
-    This is the number of swaps bubble sort makes to sort the window, which counts only strictly
-    larger earlier samples, so ties are never swapped.
+    Bubble sort makes this number of swaps to sort the window. Only a strictly larger earlier sample counts, so equal
+    samples are never swapped.
 
     """
     n_win = len(x) - (m - 1) * delay
@@ -37,8 +37,8 @@ def _renyi2_of_counts(values: IntArray, n_bins: int) -> float:
 def bubble_entropy(time_series: ArrayLike, *, m: SupportsIndex, delay: SupportsIndex = 1) -> float:
     """Calculate bubble entropy from the number of swaps that sort each window.
 
-    Each window gets the number of swaps that bubble sort needs to sort it (its number of
-    inversions). Let H(k) be the Renyi entropy of order 2 of these swap counts for windows of k samples.
+    Each window gets the number of swaps that bubble sort needs to sort it, which is its number of
+    inversions. Let H(k) be the Renyi entropy of order 2 of these swap counts for windows of k samples.
     Bubble entropy is (H(m + 1) - H(m)) / ln((m + 1) / (m - 1)). It needs no tolerance.
 
     Parameters
@@ -53,7 +53,7 @@ def bubble_entropy(time_series: ArrayLike, *, m: SupportsIndex, delay: SupportsI
     Returns
     -------
     bubble : float
-        Bubble entropy (no unit; the ratio of logarithms does not depend on their base).
+        Bubble entropy. It has no unit, because the ratio of logarithms does not depend on their base.
 
     Raises
     ------

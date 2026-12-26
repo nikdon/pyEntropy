@@ -22,8 +22,8 @@ BinRule = Literal["sturges", "rice", "sqrt"]
 def closest_pair_distance(templates: FloatArray) -> float:
     """Return the smallest Chebyshev distance between two distinct rows of `templates` (at least two rows).
 
-    Sorting by the first column bounds the search: a pair can only beat the current best distance if
-    its first values differ by less than it, and those pairs are neighbours after sorting.
+    Sorting by the first column bounds the search. A pair beats the smallest distance found so far only if its first
+    values differ by less than that distance, and sorting makes such pairs neighbours.
 
     """
     order = np.argsort(templates[:, 0], kind="stable")
@@ -64,7 +64,7 @@ class DistanceHistogram:
 
     The bins have equal width over the range from the smallest to the largest distance, and `total_outcomes` is the
     number of bins. If all distances are equal, they are all in one bin. The bin edges depend on the series, so
-    distributions of different series have no common outcomes and cannot be pooled.
+    distributions of different series have no common outcomes and no `outcome_space` to pool them by.
 
     Attributes
     ----------

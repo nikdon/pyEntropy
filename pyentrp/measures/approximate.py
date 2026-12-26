@@ -1,4 +1,4 @@
-"""Approximate entropy, which counts each template as matching itself, unlike sample entropy."""
+"""Approximate entropy: unlike sample entropy, it counts each template as a match of itself."""
 
 from __future__ import annotations
 
@@ -24,9 +24,9 @@ from pyentrp.template_matching.tolerance import (
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class TemplatewiseMatches:
-    """Mean log fractions of matching templates, used for approximate entropy.
+    """The two mean log fractions of matching templates that give approximate entropy.
 
-    Both are means of logarithms, so the values for several series cannot be pooled.
+    Values from several series are not pooled, because each is a mean of logarithms.
 
     Attributes
     ----------
@@ -37,9 +37,10 @@ class TemplatewiseMatches:
     n_samples : int
         Number of samples.
     phi_m : float
-        Phi^m, the mean log fraction of the templates of m values that match a template.
+        Phi^m. For each template of m samples, take the log of the fraction of templates that match it, then average
+        these logs.
     phi_m1 : float
-        Phi^(m+1), the same for templates of m + 1 values.
+        Phi^(m+1), the same for templates of m + 1 samples.
 
     """
 
@@ -61,7 +62,7 @@ class TemplatewiseMatching:
     Attributes
     ----------
     m : int, default=2
-        Embedding dimension: templates of m values are compared with templates of m + 1 values (m >= 1).
+        Embedding dimension: templates of m samples are compared with templates of m + 1 samples (m >= 1).
     tolerance : float or StandardDeviationTolerance, default=StandardDeviationTolerance()
         Largest Chebyshev distance between matching templates.
 
@@ -99,19 +100,19 @@ class TemplatewiseMatching:
 
 
 def approximate_entropy(time_series: ArrayLike, *, m: SupportsIndex = 2, tolerance: Tolerance | None = None) -> float:
-    """Calculate approximate entropy (ApEn), which counts each template as matching itself, unlike sample entropy.
+    """Calculate approximate entropy (ApEn): unlike sample entropy, it counts each template as a match of itself.
 
-    ApEn(m, r) = Phi^m - Phi^(m+1). Phi^k is the mean, over all templates of k values, of the log of the
-    fraction of templates within the tolerance of that template (Chebyshev distance d <= r). Each template matches
-    itself, so ApEn is always defined; that self-match also biases it towards regularity on short
-    series, which sample entropy avoids.
+    ApEn(m, r) = Phi^m - Phi^(m+1). To get Phi^k, take for each template of k samples the fraction of templates within
+    the tolerance r of it (Chebyshev distance d <= r). Phi^k is the mean of the logs of these fractions. Each template
+    matches itself, so ApEn is always defined. On short series the self-match also biases ApEn towards regularity, a
+    bias that sample entropy avoids.
 
     Parameters
     ----------
     time_series : np.ndarray | list
         1D series of finite values, with at least m + 1 samples.
     m : int, default=2
-        Embedding dimension: templates of m values are compared with templates of m + 1 values (m >= 1).
+        Embedding dimension: templates of m samples are compared with templates of m + 1 samples (m >= 1).
     tolerance : float or StandardDeviationTolerance, optional
         The tolerance r. A number is in the units of the series. The default is 0.2 * std(time_series)
         (population std), or 1.0 for a constant series, where every positive tolerance gives the same result.

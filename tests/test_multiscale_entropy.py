@@ -191,7 +191,7 @@ class TestValidation(unittest.TestCase):
 
 
 class TestConstantSeries(unittest.TestCase):
-    """A constant series has std 0; the default tolerance must not turn that into NaN, inf or an error."""
+    """A constant series has std 0. The default tolerance must not turn that into NaN, inf or an error."""
 
     def _assert_positive_zeros(self, values):
         np.testing.assert_array_equal(values, 0.0)

@@ -1,7 +1,7 @@
 """Operations on the samples of a signal: delay embedding and scaling.
 
-`time_delay_embedding` returns the embedding vectors (windows) of a series, `window_length` the samples that one of them
-spans, and `rescale_signal` scales by a power of two so that squares and sums cannot overflow.
+`time_delay_embedding` returns the embedding vectors (windows) of a series. `window_length` returns the number of
+samples that one window spans. `rescale_signal` scales by a power of two, so that squares and sums do not overflow.
 """
 
 from __future__ import annotations
@@ -27,7 +27,7 @@ def as_float_without_integer_offset(x: Series) -> FloatArray:
 
 
 def integer_offset(x: Series) -> int:
-    """Return the integer to subtract from a series so that means and differences can be computed in float64.
+    """Return the integer to subtract from a series so that means and differences keep their precision in float64.
 
     It is 0 for floats, and for integers that float64 holds exactly (magnitude up to 2**53). For larger integers it
     is the value in the range of the series nearest zero, so that ``x - offset`` fits the dtype of x.
@@ -44,9 +44,9 @@ def integer_offset(x: Series) -> int:
 def rescale_signal(x: FloatArray, *, headroom: int | None = None) -> FloatArray:
     """Scale by a power of two for amplitude-invariant calculations.
 
-    By default the peak magnitude ends up in [0.5, 1), so that squares and sums of it cannot overflow. With
-    `headroom`, a peak of 1 or more is lowered only if it is less than that many bits below the largest float,
-    so that small samples next to a large one keep their digits.
+    By default the peak magnitude ends up in [0.5, 1), so that squares and sums of it do not overflow. With
+    `headroom`, a peak of 1 or more is lowered only when it comes within that many bits of the largest float. Small
+    samples next to a large one then keep their digits.
 
     """
     peak = float(np.max(np.abs(x), initial=0.0))

@@ -224,7 +224,7 @@ class TestPublicNames(unittest.TestCase):
 
 
 class TestPackages(unittest.TestCase):
-    """The rules of the tree. The modules are found in it, so a new file is covered."""
+    """The rules of the source tree. The tests read the modules from the tree, so they cover a new file."""
 
     @classmethod
     def setUpClass(cls):
@@ -410,7 +410,7 @@ class TestInvalidInput(unittest.TestCase):
         self.assertRaises(ValueError, pe.shannon_entropy, [[1, 2], [3, 4]])
 
     def test_unknown_named_option(self):
-        """Reject a value that is not one of the options, because it could silently select another method."""
+        """Reject a value that is not one of the options, because it might silently select another method."""
         for name, options in NAMED_OPTIONS.items():
             for option in options:
                 with self.subTest(measure=name, option=option):

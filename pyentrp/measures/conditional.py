@@ -31,9 +31,10 @@ def entropy_nats(counts: Counts) -> float:
 def extend_patterns(labels: IntArray, length: int, target: int) -> tuple[IntArray, IntArray]:
     """Return a label for every pattern of `target` symbols and the count of each label.
 
-    `labels` are those of the patterns of `length` symbols, from 0 without gaps, and so are the new ones.
+    `labels` holds the labels of the patterns of `length` symbols, numbered from 0 without gaps. The new labels are
+    numbered the same way.
 
-    Two overlapping patterns identify a longer one, so the length can double at each step.
+    Two overlapping patterns identify a longer one, so each step at most doubles the length.
 
     """
     while length < target:
@@ -51,11 +52,11 @@ def extend_patterns(labels: IntArray, length: int, target: int) -> tuple[IntArra
 
 
 def _hopeless_lengths(counts: IntArray, remaining: int, e_first: float, best: float) -> int:
-    """Return how many of the next `remaining` pattern lengths cannot give a CCE below `best`.
+    """Return how many of the next `remaining` pattern lengths are sure to give no CCE below `best`.
 
     `counts` are those of the patterns of the current length, and `e_first` is the entropy of single symbols.
-    Each longer length has one window less. Longer patterns only split the shorter ones, so the entropy can
-    fall only through the lost window, by at most the entropy of telling that window apart. A pattern that
+    Each longer length has one window less. Longer patterns only split the shorter ones, so the entropy
+    falls only through the lost window, by at most the entropy of telling that window apart. A pattern that
     occurs once stays unique when extended, so at most one singleton is lost per length as well.
 
     """
@@ -87,24 +88,24 @@ def corrected_conditional_entropy(
 
     The series is quantized into `levels` equal-width levels. Let E(L) be the Shannon entropy of the
     patterns of L consecutive levels. With no history, CCE(1) is the unconditional entropy E(1). For pattern
-    lengths L >= 2, the conditional entropy of the next level is corrected for patterns seen only once:
+    lengths L >= 2, the conditional entropy of the next level is corrected for patterns seen only once.
     CCE(L) = E(L) - E(L - 1) + perc(L) * E(1), where perc(L) is the fraction of windows whose
-    pattern occurs exactly once. The minimum over L is low for regular series.
+    pattern occurs exactly once. The result is the minimum of CCE(L) over L, which is low for regular series.
 
     Parameters
     ----------
     time_series : np.ndarray | list
         1D series of finite values.
     levels : int, default=6
-        Number of quantization levels (>= 2); 6 is the value used by Porta et al.
+        Number of quantization levels (>= 2). Porta et al. use 6.
     max_length : int, optional
-        Largest pattern length L. By default L grows until every pattern occurs once. From there on,
-        CCE(L) depends only on the number of windows w = n - L + 1. It equals E(1) - ln((w + 1) / w), which
-        falls as the windows run out. An explicit limit evaluates these lengths too. With a limit
-        close to n, the minimum may reflect the lack of windows rather than the regularity of the series.
+        Largest pattern length L. By default L grows until every pattern occurs once. Beyond that length,
+        CCE(L) = E(1) - ln((w + 1) / w), where w = n - L + 1 is the number of windows. CCE(L) therefore falls as
+        w gets small. An explicit limit evaluates these lengths too. With a limit close to n, a low result may reflect
+        the lack of windows, not a regular series.
     normalize : bool, default=False
-        Divide by E(1), the Shannon entropy of the levels, so the result is between 0 and 1
-        (1 - result is the regularity index of Porta et al.).
+        Divide by E(1), the Shannon entropy of the levels, so the result is between 0 and 1. The regularity index of
+        Porta et al. is 1 minus this result.
 
     Returns
     -------

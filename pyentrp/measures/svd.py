@@ -17,7 +17,7 @@ from pyentrp.measure import DerivedSeries, FittedStatistic, compute_statistic
 
 @dataclass(frozen=True, slots=True, init=False)
 class SingularSpectrum:
-    """The singular values of the delay-embedding matrix of a series, one outcome for each of its columns.
+    """The singular values of the delay-embedding matrix of a series, one outcome per column of the matrix.
 
     Attributes
     ----------
@@ -61,7 +61,7 @@ def svd_entropy(
     """Calculate singular value decomposition (SVD) entropy: the entropy of the normalized singular values.
 
     It is the Shannon entropy of the singular values of the delay-embedding matrix, each divided by their sum.
-    Few dominant singular values, as in a low-dimensional, regular signal, give a low value. The mean is not
+    A few dominant singular values, as in a low-dimensional, regular signal, give a low value. The mean is not
     removed, so a large mean acts as a single dominant component.
 
     Parameters

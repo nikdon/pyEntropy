@@ -25,7 +25,7 @@ RangeMethod = Literal["sample", "approximate"]
 
 
 def within_range_distance(largest: FloatArray, smallest: FloatArray, tolerance: float) -> BoolArray:
-    """Return (largest - smallest) / (largest + smallest) <= tolerance, with 0 / 0 (identical templates) True."""
+    """Return whether (largest - smallest) / (largest + smallest) <= tolerance, or 0 / 0 (identical templates)."""
     total = largest + smallest
     with np.errstate(divide="ignore", invalid="ignore"):
         return ((largest - smallest) / total <= tolerance) | (total == 0)
@@ -35,8 +35,8 @@ def range_match_blocks(x: FloatArray, m: int, tolerance: float) -> Iterator[tupl
     """Yield the template pairs within the range distance, block by block, for m and m + 1 values.
 
     The range distance of two templates is (max |d_k| - min |d_k|) / (max |d_k| + min |d_k|) over their
-    element-wise differences d_k, computed as written so that values on the threshold compare as in the
-    definition (common for integer data). Identical templates (0 / 0) match.
+    element-wise differences d_k. It is computed exactly as written, so that values on the threshold, which are common
+    in integer data, compare as in the definition. Identical templates (0 / 0) match.
 
     Yields
     ------
@@ -70,7 +70,7 @@ def range_match_blocks(x: FloatArray, m: int, tolerance: float) -> Iterator[tupl
 
 
 def range_pair_counts(x: FloatArray, m: int, tolerance: float) -> tuple[int, int]:
-    """Return the matching pairs among the first n - m templates, for m and m + 1 values (RangeEn-B)."""
+    """Return the number of matching pairs among the first n - m templates, for m and m + 1 values (RangeEn-B)."""
     b = a = 0
     for _start, match_m, match_m1 in range_match_blocks(x, m, tolerance):
         b += np.count_nonzero(match_m[: match_m1.shape[0], : match_m1.shape[1]])
@@ -99,8 +99,8 @@ def range_entropy(
 ) -> float:
     """Calculate range entropy (RangeEn): sample entropy with a distance that is independent of the amplitude.
 
-    RangeEn-B (method="sample") is sample entropy and RangeEn-A (method="approximate") is approximate entropy.
-    Both replace the Chebyshev distance by the range distance of two templates. The range distance is
+    RangeEn-B (method="sample") is sample entropy and RangeEn-A (method="approximate") is approximate entropy, in both
+    cases with the range distance in place of the Chebyshev distance. The range distance of two templates is
     ``(max |d_k| - min |d_k|) / (max |d_k| + min |d_k|)`` over the element-wise differences d_k. It lies in
     [0, 1], so the tolerance needs no scaling by the standard deviation, and the measure is robust to changes
     of the signal amplitude.
@@ -114,8 +114,8 @@ def range_entropy(
     tolerance : float, default=0.2
         Threshold r in [0, 1] for the range distance (d <= r).
     method : {"sample", "approximate"}, default="sample"
-        RangeEn-B (pairs of distinct templates, as in sample entropy) or RangeEn-A (self matches
-        included, as in approximate entropy).
+        "sample" is RangeEn-B, which counts pairs of distinct templates as sample entropy does. "approximate" is
+        RangeEn-A, which includes self-matches as approximate entropy does.
 
     Returns
     -------
@@ -138,9 +138,8 @@ def range_entropy(
 
     Notes
     -----
-    The range distance is 0 / 0 for identical templates; they are counted as matches. Counting them gives
-    RangeEn-A its self-matches and treats repeated templates of RangeEn-B as the closest possible
-    pair.
+    The range distance is 0 / 0 for identical templates, and such templates count as matches. As a result, RangeEn-A
+    gets its self-matches, and RangeEn-B treats repeated templates as the closest possible pair.
 
     References
     ----------

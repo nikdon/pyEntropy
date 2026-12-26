@@ -44,7 +44,7 @@ SampleStatus = Literal["ok", "no_matches_m", "no_matches_m1"]
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class TemplateMatches:
-    """Counts of unordered distinct template matches used for sample entropy: B at length m and A at length m + 1.
+    """The numbers of matching template pairs that give sample entropy: B at length m and A at length m + 1.
 
     Both counts use the templates of m + 1 samples, and templates match only when their Chebyshev distance is strictly
     below the tolerance. For m = 0, `matches_m` follows the PhysioNet convention and counts all unordered pairs of
@@ -160,9 +160,9 @@ def sample_entropy(time_series: ArrayLike, *, m: SupportsIndex = 2, tolerance: T
     Returns
     -------
     sampen : float
-        Sample entropy in nats: ln(B / A), where B = N[m] and A = N[m + 1], and N[k] counts the matching pairs on
-        the first k values of the templates of m + 1 samples, excluding self-matches. inf when no template of
-        length m + 1 matches, and NaN when none of length m does either.
+        Sample entropy in nats: ln(B / A), where B = N[m] and A = N[m + 1]. N[k] counts the pairs of distinct
+        templates of m + 1 samples that match on their first k values. The result is inf when no template of length
+        m + 1 matches, and NaN when none of length m does either.
 
     Raises
     ------

@@ -1,4 +1,4 @@
-"""The multiscale methods apply a measure to derived series: averages, variances and differences of the original."""
+"""The multiscale procedures apply a measure to derived series: averages, variances and differences of the original."""
 
 import unittest
 import warnings
@@ -191,7 +191,7 @@ class TestHierarchicalDepth(unittest.TestCase):
 
 class TestShortSeries(unittest.TestCase):
     def test_short_series_give_nan_and_one_warning(self):
-        """Follow one rule for every measure and method, scale 1 and the empty series included."""
+        """Follow one rule for every measure and procedure, scale 1 and the empty series included."""
         not_poolable = (pe.TemplatewiseMatching, pe.PowerSpectrum)
         for measure in MEASURES:
             for method in (*SCALED, pe.hierarchical):

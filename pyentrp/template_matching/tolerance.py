@@ -50,7 +50,7 @@ class StandardDeviationTolerance:
 
         A zero tolerance would match nothing under the strict `<` test, and every positive one gives the same match
         counts for a constant series, because all differences are 0. Such a series is recognized by its range,
-        because its std can be a tiny nonzero number. An empty series has no std; it gets the same placeholder and is
+        because its std may be a tiny nonzero number. An empty series has no std. It gets the same placeholder and is
         rejected by its length later.
 
         """
@@ -71,7 +71,7 @@ DEFAULT_TOLERANCE = StandardDeviationTolerance()
 
 
 def check_tolerance(tolerance: Tolerance) -> float | StandardDeviationTolerance:
-    """Validate the tolerance setting of a statistic; an absolute tolerance is returned as a float."""
+    """Validate the tolerance setting of a statistic, and return an absolute tolerance as a float."""
     if isinstance(tolerance, StandardDeviationTolerance):
         return tolerance
     radius = float(tolerance)
@@ -111,7 +111,7 @@ def fit_matching(
 ) -> FittedStatistic[S]:
     """Calibrate a statistic of template matches on the original series.
 
-    `compute` receives a derived series as floats, so that differences of integers cannot wrap around, and the
+    `compute` receives a derived series as floats, so that differences of integers do not wrap around, and the
     tolerance r to match it with.
 
     """

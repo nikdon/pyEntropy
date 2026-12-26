@@ -2,11 +2,15 @@
 
 The procedures are `multiscale`, `composite_multiscale`, `refined_composite_multiscale` and `hierarchical`.
 
-Every procedure works in the same way. A grid of `pyentrp.scales.decomposition` turns a series into cells: the derived
-series behind each value. A small function turns the derived series of one cell into its value: the measure of a single
-series (`_of_one`), the average of the measures of all offsets (`_averaged`), or the measure of the pooled value of the
-statistic (`_pooled`). `_traverse` connects the two for each series and coordinate. Nothing here knows a particular
-statistic or measure.
+All four work the same way. A grid from `pyentrp.scales.decomposition` lists one cell for each value of the result, and
+a cell holds the derived series for that value. One of three functions computes the value of a cell:
+
+- `_of_one` applies the measure to the single derived series.
+- `_averaged` applies the measure to the series of each offset and averages the results.
+- `_pooled` pools the values of the statistic, then applies the functional.
+
+`_traverse` calls that function for every input series and every cell. Nothing here knows a particular statistic or
+measure.
 """
 
 from __future__ import annotations
@@ -190,7 +194,7 @@ def _require_measure(measure: Measure[S, R]) -> Measure[S, R]:
 
 
 def _as_measure(measure: Measure[Any, Any] | None, func: ScalarFunction | None) -> Measure[Any, Any]:
-    """Return the measure to apply; an ordinary function is a statistic whose value is the result."""
+    """Return the measure to apply. An ordinary function is a statistic whose value is the result."""
     if measure is not None and func is None:
         return _require_measure(measure)
     if measure is not None or func is None:
@@ -248,7 +252,7 @@ def multiscale(
     coarse_graining: CoarseGraining = "mean",
     diagnostics: bool = False,
 ) -> FloatArray | Features | MultiscaleResult:
-    """Evaluate a measure of the coarse-grained series at each scale (Costa et al.).
+    """Evaluate a measure on the coarse-grained series at each scale (Costa et al.).
 
     At scale k, each block of k samples is replaced by its mean or variance. An incomplete last block is dropped.
 
@@ -257,7 +261,7 @@ def multiscale(
     time_series : array_like
         Finite values: one series, or several if `axis` is given.
     scales : sequence of int
-        Distinct block lengths, at least 1. The results have their order.
+        Distinct block lengths, at least 1. The results are in the order of `scales`.
     measure : Measure, optional
         A statistic and a functional of its value. The statistic is calibrated once on each original series.
     func : callable, optional
@@ -265,12 +269,13 @@ def multiscale(
         coarse-grained series with its dtype preserved. It computes data-dependent settings, such as the default
         tolerance of `sample_entropy`, from each of those series. Use `measure` to fix them on the original series.
     axis : int, optional
-        The time axis of several series. The other axes keep their order and the scale axis is appended.
+        The time axis of `time_series` if it holds several series. The result keeps the other axes in order and appends
+        the scale axis.
     coarse_graining : {"mean", "variance"}, default="mean"
         Summarize each block by its mean (Costa et al. 2002) or by its unbiased variance (Costa & Goldberger 2015).
         The mean at scale 1 is the series itself. The variance at scale 1 is undefined and gives NaN.
     diagnostics : bool, default=False
-        Return a `MultiscaleResult` with the value of the statistic behind each value.
+        Return a `MultiscaleResult`, which also holds the value of the statistic behind each result.
 
     Returns
     -------
@@ -349,7 +354,7 @@ def composite_multiscale(
     coarse_graining: CoarseGraining = "mean",
     diagnostics: bool = False,
 ) -> FloatArray | Features | MultiscaleResult:
-    """Average a measure over the k coarse-grained series with offsets 0 to k - 1 of each scale k (Wu et al.).
+    """Average a measure over the k coarse-grained series with offsets 0 to k - 1 at each scale k (Wu et al.).
 
     At scale k the series is coarse-grained starting at each of its first k samples, and the k values of the measure
     are averaged.
@@ -439,8 +444,8 @@ def refined_composite_multiscale(
 ) -> FloatArray | Features | MultiscaleResult:
     """Evaluate a measure once per scale k, from the pooled values of its statistic for the offsets 0 to k - 1.
 
-    Like `composite_multiscale`, but the k values of the statistic are pooled into one before the functional is applied.
-    This reduces the number of undefined values on short series.
+    `composite_multiscale` applies the functional k times and averages the results. This procedure first pools the k
+    values of the statistic into one and applies the functional once, so fewer results are undefined on short series.
 
     Parameters
     ----------
@@ -450,15 +455,16 @@ def refined_composite_multiscale(
         A statistic and a functional of its value.
     pool : callable, optional
         Takes the list of the values of the statistic for the offsets and returns one such value. By default,
-        `TemplateMatching` and `FuzzyTemplateMatching` add their matches, and statistics of patterns average the
-        distributions (`mean_distribution`). With the default pool, a single usable offset keeps its statistic,
-        including any counts. For a count-based estimator across several offsets, pass `pool=pooled_counts`.
-        Other statistics have no default.
+        `TemplateMatching` adds its match counts, `FuzzyTemplateMatching` adds its mean similarities, and statistics of
+        patterns average their distributions (`mean_distribution`). Other statistics have no default. With the default
+        and a single usable offset, the value of that offset is kept unchanged, including any counts. For a count-based
+        estimator across several offsets, pass `pool=pooled_counts`.
 
     Returns
     -------
     np.ndarray, dict of str to np.ndarray, or MultiscaleResult
-        As in `multiscale`. Offsets whose series holds too little data are left out. A value is NaN if all do.
+        As in `multiscale`. Offsets whose series holds too little data are left out. A value is NaN if every offset is
+        left out.
 
     Raises
     ------
@@ -532,14 +538,14 @@ def hierarchical(
 ) -> FloatArray | Features | MultiscaleResult:
     """Evaluate a measure on a tree of averages and half differences of the series (Jiang et al.).
 
-    Coarse-graining keeps only the averaged part. This decomposition also keeps the high-frequency part: each node
-    splits into the averages and the half differences of its consecutive pairs of samples.
+    Coarse-graining keeps only the averages of a series. This decomposition also keeps the high-frequency part: each
+    node splits into the averages and the half differences of its consecutive pairs of samples.
 
     Parameters
     ----------
     time_series : array_like
-        Finite values: one series, or several if `axis` is given. Each is calibrated on as a whole and then cut to
-        the largest power-of-two length.
+        Finite values: one series, or several if `axis` is given. The statistic is calibrated on each whole series,
+        which is then cut to the largest power-of-two length.
     depth : int, default=3
         Number of levels of the tree, from 1 to 20. The root is the series itself.
     measure, func, axis, diagnostics

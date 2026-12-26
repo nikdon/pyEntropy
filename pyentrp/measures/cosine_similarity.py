@@ -14,7 +14,7 @@ from pyentrp.template_matching.search import CHUNK_ROWS, LATER
 
 
 def _similar_pairs(units: FloatArray, tolerance: float) -> int:
-    """Count valid pairs, using chord lengths when the cosine alone cannot decide."""
+    """Count the column pairs of `units` within the tolerance, using chord lengths if the cosine does not decide."""
     rounding = (len(units) + 8) * math.ulp(1.0)
     threshold = math.cos(math.pi * tolerance)
     lower, upper = threshold - rounding, threshold + rounding
@@ -82,7 +82,7 @@ def cosine_similarity_entropy(
     m : int, default=2
         Embedding dimension (m >= 1).
     tolerance : float, default=0.07
-        Angular threshold r in (0, 1); 0.07 is the value selected by the authors.
+        Angular threshold r in (0, 1). The authors selected 0.07.
     delay : int, default=1
         Time delay between the samples of a template.
     zero_median : bool, default=False

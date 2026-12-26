@@ -1,4 +1,4 @@
-"""The statistics of a distribution of the dispersion, spectral and slope families, and their named functions."""
+"""The distribution statistics of dispersion, spectral and slope entropy, and their named functions."""
 
 import pickle
 import unittest

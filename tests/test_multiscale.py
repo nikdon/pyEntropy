@@ -69,7 +69,7 @@ def _ordinal_patterns(s, order, delay):
 
 class TestScaleOne(unittest.TestCase):
     def test_all_methods_equal_the_measure_at_scale_one(self):
-        """Give exactly the single-scale value at scale 1, for every measure and method."""
+        """Give exactly the single-scale value at scale 1, for every measure and procedure."""
         for function, measure, params in MEASURE_CASES:
             expected = function(X, **params)
             for method in METHODS:
@@ -239,7 +239,7 @@ class TestEdgeCases(unittest.TestCase):
                     method([1.0, np.nan, 2.0], measure=pe.Measure(pe.OrdinalPatterns(), pe.shannon), scales=[20])
 
     def test_series_too_short_for_sample_entropy(self):
-        """Give NaN with a warning from scale 1 on, for every method."""
+        """Give NaN with a warning from scale 1 on, for every procedure."""
         for method in METHODS:
             with self.subTest(method=method.__name__):
                 with self.assertWarnsRegex(RuntimeWarning, "shorter than 4 samples at scale 1"):

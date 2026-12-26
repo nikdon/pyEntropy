@@ -1,8 +1,8 @@
-"""The discrete probability distribution, the value of many statistics of a series.
+"""`Distribution`, a discrete probability distribution.
 
-`Distribution` holds the counts, weights or probabilities of outcomes. Statistics of patterns, spectra and other
-quantities of a series return it. The information measures and estimators of this package take it, and the pooling
-functions combine it.
+It holds the counts, weights or probabilities of outcomes. Many statistics of a series return one, such as those of
+patterns and spectra. The information measures and estimators of this package take it, and the pooling functions combine
+several of them.
 """
 
 from __future__ import annotations
@@ -33,21 +33,21 @@ class Distribution:
     """A discrete distribution: read-only counts, weights or probabilities of outcomes.
 
     Make one with `from_counts`, `from_weights` or `from_probabilities`. Each takes a 1D vector and, by keyword,
-    `outcomes`, `total_outcomes` and `outcome_space`. `outcomes` is a 1D array of unique labels or a 2D array of rows.
-    Without outcomes, the entries are indexed by contiguous integers, and `total_outcomes` is inferred from the length.
-    With outcomes, an omitted `total_outcomes` means that the size of the outcome space is unknown. Equal values of
-    `outcome_space` identify the same definition of the outcomes when distributions are pooled.
+    `outcomes`, `total_outcomes` and `outcome_space`. `outcomes` is a 1D array of unique labels or a 2D array of unique
+    rows. Without outcomes, the entries are numbered 0, 1, 2 and so on, and `total_outcomes` is the number of entries.
+    With outcomes, an omitted `total_outcomes` means that the size of the outcome space is unknown. `outcome_space`
+    names how the outcomes are defined. Pooling distributions with different ones raises ValueError.
 
     Counts are kept as integers. Weights describe relative frequency and carry no sample count. If the counts or weights
-    sum to zero, the probabilities are undefined, and `status` distinguishes no observations from observations with
-    weight zero.
+    sum to zero, the probabilities are undefined. `status` then tells whether there were no observations or only
+    observations of weight zero.
 
     Attributes
     ----------
     outcomes : np.ndarray or None
         Labels of the outcomes, or None if they are the integers 0 to the number of entries minus 1.
     total_outcomes : int or None
-        Number of possible outcomes, also those with probability 0, or None if it is unknown.
+        Number of possible outcomes, including those with probability 0, or None if it is unknown.
     counts : np.ndarray or None
         Number of observations of each outcome, if the distribution was made from counts.
     weights : np.ndarray or None
@@ -57,7 +57,7 @@ class Distribution:
     status : {"ok", "empty", "zero_weight"}
         Whether the probabilities are defined, and if not, why.
     observed_outcomes : int
-        Number of distinct outcomes observed, also those with weight 0.
+        Number of distinct outcomes observed, including those with weight 0.
     support_size : int
         Number of outcomes with positive probability.
     outcome_space : tuple, str or None

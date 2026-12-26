@@ -127,7 +127,7 @@ class TestReverseDispersionEntropy(unittest.TestCase):
         self.assertLess(pe.reverse_dispersion_entropy(noise, classes=3, m=2), 0.001)  # ncdf makes noise uniform
 
     def test_in_multiscale(self):
-        """Work with every multiscale method; scale 1 is the measure itself."""
+        """Work with every multiscale procedure. Scale 1 is the measure itself."""
         expected = pe.reverse_dispersion_entropy(X, classes=3, m=2)
         for method in (pe.multiscale, pe.composite_multiscale, pe.refined_composite_multiscale):
             self.assertEqual(

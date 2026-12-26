@@ -33,8 +33,8 @@ DispersionMapping = Literal["ncdf", "linear"]
 def mapping_reference(time_series: Series, mapping: DispersionMapping) -> tuple[float, float]:
     """Return the two numbers used to scale values: mean and std for "ncdf", minimum and maximum for "linear".
 
-    Both are 0.0 for a constant or empty series. That is checked with the extremes, not the std: the std of a
-    constant float series can be a tiny nonzero number.
+    Both are 0.0 for a constant or empty series. A constant series is detected from its minimum and maximum, because
+    the std of a constant float series may be a tiny nonzero number.
 
     """
     if time_series.size == 0:
@@ -50,12 +50,12 @@ def map_to_classes(
 ) -> IntArray:
     """Map every sample to a class from 1 to `classes`.
 
-    The sample is scaled to y in [0, 1], with the normal CDF for "ncdf" or min-max scaling for "linear", and
+    The sample is scaled to y in [0, 1], with the normal CDF for "ncdf" or min-max scaling for "linear". It then
     gets the class floor(classes * y) + 1, clamped to [1, classes]. A value on a class boundary belongs to the
     higher class. If the reference has no spread, every sample gets the middle class, classes // 2 + 1.
 
-    `reference` holds the two numbers of `mapping_reference`, by default those of the series itself. The multiscale
-    methods pass the ones of the original series (see `DispersionPatterns`), as Azami et al. do for "ncdf".
+    `reference` holds the two numbers that `mapping_reference` returns. By default they come from the series itself. The
+    multiscale procedures pass those of the original series (see `DispersionPatterns`), as Azami et al. do for "ncdf".
 
     """
     first, second = mapping_reference(time_series, mapping) if reference is None else reference
@@ -100,11 +100,11 @@ class DispersionPatterns:
     m : int, default=3
         Embedding dimension: the number of samples in a window (>= 1, and >= 2 with `fluctuation`).
     delay : int, default=1
-        Number of samples between consecutive points of a window (>= 1).
+        Time delay between the samples of a window (>= 1).
     mapping : {"ncdf", "linear"}, default="ncdf"
         How samples are scaled to [0, 1] before they are cut into classes, see `dispersion_entropy`.
     fluctuation : bool, default=False
-        A pattern is the m - 1 class changes inside a window.
+        If True, a pattern is the m - 1 class changes inside a window.
 
     """
 
@@ -143,7 +143,7 @@ class DispersionPatterns:
         )
 
     def encode(self, time_series: ArrayLike) -> PatternSequence:
-        """Return ordered window codes and their alignment with the input."""
+        """Return the pattern of every window, in time order."""
         series = validate_series(time_series, keep_integer=True)
         check_length(series, window_length(self.m, self.delay))
         offset = integer_offset(series)
@@ -192,7 +192,7 @@ class DispersionPatterns:
         return ("dispersion", self.classes, self.m, self.delay, self.mapping, self.fluctuation, *calibration)
 
     def _codes(self, x: Series, reference: tuple[float, float]) -> IntArray:
-        """Return the pattern of every window: an integer id, or a row of symbols if ids would overflow."""
+        """Return the pattern of every window: an integer ID, or a row of symbols if IDs would overflow."""
         classes, delay = self.classes, self.delay
         n_symbols, length = self._pattern_space()
         symbols = map_to_classes(x, classes, self.mapping, reference) - 1
@@ -225,25 +225,23 @@ def dispersion_entropy(
     Parameters
     ----------
     time_series : list | np.ndarray
-        One-dimensional series of finite values with at least
-        (m - 1) * delay + 1 samples.
+        1D series of finite values, with at least (m - 1) * delay + 1 samples.
     classes : int, default=3
         Number of classes c used to discretize the time series (c >= 2).
     m : int, default=3
         Embedding dimension, the pattern length (m >= 1).
     delay : int, default=1
-        Time delay in samples between consecutive pattern points (>= 1).
+        Time delay between the samples of a window (>= 1).
     mapping : {"ncdf", "linear"}, default="ncdf"
         How samples are scaled to [0, 1] before they are cut into classes. "ncdf" applies the normal cumulative
         distribution function with the mean and standard deviation of the series. "linear" scales from the
         smallest to the largest sample. Values exactly on a class boundary go to the higher class.
     normalize : bool, default=False
-        If True, divide by the largest value for the K possible patterns, log2(K),
-        so the result is between 0 and 1. K is classes ** m, or (2 * classes - 1) ** (m - 1) with
-        fluctuation.
+        Divide by log2(K), the largest entropy for K possible patterns, so the result is between 0 and 1. K is
+        classes ** m, or (2 * classes - 1) ** (m - 1) with `fluctuation`.
     fluctuation : bool, default=False
-        Fluctuation-based dispersion entropy [2]: a pattern is the sequence of the
-        m - 1 class changes inside the window, which ignores the absolute level. Needs m >= 2.
+        Calculate fluctuation-based dispersion entropy [2]. A pattern is then the sequence of the m - 1 class changes
+        inside the window, which ignores the absolute level. It needs m >= 2.
 
     Returns
     -------
@@ -256,9 +254,9 @@ def dispersion_entropy(
     TypeError
         If classes, m or delay is not an integer.
     ValueError
-        If time_series is not 1D, contains non-finite values, or is too short.
-        If classes, m, or delay is below its minimum of 2, 1, or 1, respectively.
-        If mapping is not 'ncdf' or 'linear', m < 2 with fluctuation=True.
+        If time_series is not 1D, contains non-finite values or is too short.
+        If classes is below 2, or m or delay is below 1.
+        If mapping is unknown, or m < 2 with fluctuation=True.
 
     References
     ----------
@@ -298,14 +296,13 @@ def reverse_dispersion_entropy(
     Parameters
     ----------
     time_series : list | np.ndarray
-        One-dimensional series of finite values with at least (m - 1) * delay + 1 samples.
+        1D series of finite values, with at least (m - 1) * delay + 1 samples.
     classes, m, delay, mapping
         As in `dispersion_entropy`.
     normalize : bool, default=False
-        If True, divide by 1 - 1 / K, the value for a single pattern, so the result is between 0 and 1.
+        Divide by 1 - 1 / K, the value for a single pattern, so the result is between 0 and 1.
     fluctuation : bool, default=False
-        Use the fluctuation-based patterns of `dispersion_entropy`; K is then
-        (2 * classes - 1) ** (m - 1).
+        Use the fluctuation-based patterns of `dispersion_entropy`. K is then (2 * classes - 1) ** (m - 1).
 
     Returns
     -------

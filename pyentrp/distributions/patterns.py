@@ -1,7 +1,8 @@
 """Patterns of the embedding vectors (windows) of a series: their codes, distribution and sequence in time.
 
-A statistic of patterns turns samples into symbols, numbers each window with `window_codes` and counts the codes with
-`pattern_distribution`. `PatternSequence` keeps the codes in time order.
+A statistic of patterns gives each window a code and counts the codes with `pattern_distribution`. Dispersion and slope
+patterns first turn samples into symbols and then code each window of symbols with `window_codes`. Ordinal patterns use
+`lehmer_codes` in ``pyentrp.measures.permutation``. `PatternSequence` keeps the codes in time order.
 """
 
 from __future__ import annotations
@@ -47,7 +48,7 @@ def window_codes(symbols: IntArray, n_symbols: int, length: int, delay: int) -> 
 
 @dataclass(frozen=True, slots=True, init=False, eq=False)
 class PatternSequence:
-    """Window codes, weights and encoding settings.
+    """The pattern of every window of a series, in time order, with the weights and settings.
 
     Window i starts at sample i.
 
@@ -66,7 +67,7 @@ class PatternSequence:
     total_outcomes : int
         Number of possible patterns.
     outcome_space : tuple
-        The definition of the patterns. Only distributions with an equal `outcome_space` can be pooled.
+        The definition of the patterns. Pooling distributions with a different `outcome_space` raises ValueError.
 
     """
 

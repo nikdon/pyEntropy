@@ -126,7 +126,7 @@ class TestSpectralEntropy(unittest.TestCase):
         )
 
     def test_constant_float_series(self):
-        """Detrend a constant series exactly even if its mean could round or overflow."""
+        """Detrend a constant series exactly, even when computing its mean rounds or overflows."""
         for value in (0.1, np.finfo(float).max):
             x = np.full(61, value)
             for method in ("periodogram", "welch"):

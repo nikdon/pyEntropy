@@ -1,7 +1,7 @@
 """Turn a series into derived series: coarse-grained blocks, their offsets and the nodes of a hierarchical tree.
 
-`coarse_grain` summarizes blocks of one series. `scale_grid` and `tree_grid` return a `Grid`, which lists the cells of
-a series: the derived series behind each value of a procedure.
+`coarse_grain` summarizes blocks of one series. `scale_grid` and `tree_grid` return a `Grid`. For a given series, a
+grid lists one cell for each value of a procedure, and a cell holds the derived series for that value.
 """
 
 from __future__ import annotations

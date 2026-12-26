@@ -88,10 +88,10 @@ def slope_entropy(
 ) -> float:
     """Calculate slope entropy (SlopEn): the entropy of the patterns of small and large differences.
 
-    Each difference of consecutive samples becomes a symbol by its slope: 0 when ``|d| <= delta``, +1 or -1
-    up to gamma, +2 or -2 beyond. A window of m samples gives a pattern of m - 1 symbols, and slope
-    entropy is -sum p log2 p over the pattern frequencies p (see `frequency`). Unlike permutation entropy, it
-    keeps some amplitude information.
+    Each difference d of consecutive samples becomes one of five symbols. The symbol is 0 if ``|d| <= delta``. It is
+    +1 or -1 if ``delta < |d| <= gamma``, and +2 or -2 beyond gamma, with the sign of d. A window of m samples gives a
+    pattern of m - 1 symbols, and slope entropy is -sum p log2 p over the pattern frequencies p (see `frequency`).
+    Unlike permutation entropy, it keeps some amplitude information.
 
     Parameters
     ----------
@@ -100,13 +100,13 @@ def slope_entropy(
     m : int, default=3
         Window length (m >= 2).
     gamma : float, default=1.0
-        Threshold between small and large slopes (gamma > delta); 1 is a 45 degree slope.
+        Threshold between small and large slopes (gamma > delta). A gamma of 1 is a 45 degree slope.
     delta : float, default=1e-3
         Threshold for a flat step (delta >= 0).
     frequency : {"windows", "patterns"}, default="windows"
-        Divide each pattern count by the number of windows, which gives probabilities, or by the number
-        of distinct patterns, as the original algorithm does. The results of "patterns" may be negative
-        and depend on the length of the series. Use it only to compare with values from the literature.
+        What each pattern count is divided by. "windows" is the number of windows, which gives probabilities.
+        "patterns" is the number of distinct patterns, as in the original algorithm. Its results may be negative and
+        depend on the length of the series, so use it only to compare with values from the literature.
 
     Returns
     -------
