@@ -14,9 +14,10 @@ from typing import Literal, SupportsIndex, get_args
 import numpy as np
 from numpy.typing import ArrayLike  # noqa: TC002 - resolve annotations at runtime
 
+from pyentrp._common.batch import read_only_view
 from pyentrp._common.signal import as_float_without_integer_offset
 from pyentrp._common.validation import FloatArray, Series, check_choice, check_integer, validate_series
-from pyentrp.measure import DerivedSeries, Kind, readonly
+from pyentrp.measure import DerivedSeries, Kind
 
 CoarseGraining = Literal["mean", "variance"]
 
@@ -120,7 +121,7 @@ class Grid:
 
 
 def _check_scales(scales: Sequence[SupportsIndex]) -> tuple[int, ...]:
-    if isinstance(scales, (set, frozenset, dict)):
+    if isinstance(scales, (set, frozenset, dict)) or not np.iterable(scales):
         raise TypeError("scales must be an ordered sequence of positive integers.")
     grid = tuple(check_integer("scale", value, 1) for value in scales)
     if not grid:
@@ -161,7 +162,7 @@ def _scale_cells(
 
 def _offset_series(x: Series, scale: int, method: CoarseGraining, offsets: int) -> Iterator[DerivedSeries]:
     for offset in range(offsets):
-        yield DerivedSeries(readonly(_coarse(x[offset:], scale, method)), scale, method, offset=offset)
+        yield DerivedSeries(read_only_view(_coarse(x[offset:], scale, method)), scale, method, offset=offset)
 
 
 def tree_grid(depth: SupportsIndex) -> Grid:
@@ -190,6 +191,6 @@ def _children(parent: DerivedSeries) -> tuple[DerivedSeries, DerivedSeries]:
     even, odd = x[0::2], x[1::2]
     scale, position = 2 * parent.scale, 2 * parent.position + 1
     return (
-        DerivedSeries(readonly(_half_sum(even, odd)), scale, parent.kind, position=position),
-        DerivedSeries(readonly(_half_sum(even, -odd)), scale, "difference", position=position + 1),
+        DerivedSeries(read_only_view(_half_sum(even, odd)), scale, parent.kind, position=position),
+        DerivedSeries(read_only_view(_half_sum(even, -odd)), scale, "difference", position=position + 1),
     )

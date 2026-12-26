@@ -9,7 +9,7 @@ from __future__ import annotations
 from collections.abc import Sequence  # noqa: TC003 - runtime annotation
 from dataclasses import dataclass
 from functools import reduce
-from typing import Literal, SupportsFloat, SupportsIndex
+from typing import Literal, SupportsIndex
 
 import numpy as np
 from numpy.typing import ArrayLike  # noqa: TC002 - runtime annotation
@@ -144,7 +144,7 @@ class TemplateMatching:
         )
 
 
-def sample_entropy(time_series: ArrayLike, *, m: SupportsIndex = 2, tolerance: SupportsFloat | None = None) -> float:
+def sample_entropy(time_series: ArrayLike, *, m: SupportsIndex = 2, tolerance: Tolerance | None = None) -> float:
     """Calculate sample entropy (SampEn) from the fraction of matching templates that still match one sample later.
 
     SampEn(m, r) is the negative logarithm of the fraction of the template matches of length m that still match at
@@ -157,10 +157,10 @@ def sample_entropy(time_series: ArrayLike, *, m: SupportsIndex = 2, tolerance: S
         1D series of finite values.
     m : int, default=2
         Embedding dimension: templates of length m are compared with templates of length m + 1 (m >= 0).
-    tolerance : float, optional
-        The tolerance r: strict upper bound on the Chebyshev distance between templates, in the units of
-        the series. Defaults to 0.2 * std(time_series) (population std), or to 1.0 for a constant
-        series, where every positive tolerance gives the same result.
+    tolerance : float or StandardDeviationTolerance, optional
+        The tolerance r: strict upper bound on the Chebyshev distance between templates. A number is in the units
+        of the series. The default is 0.2 * std(time_series) (population std), or 1.0 for a constant series,
+        where every positive tolerance gives the same result.
 
     Returns
     -------

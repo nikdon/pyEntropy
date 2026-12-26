@@ -13,7 +13,7 @@ from dataclasses import dataclass
 import numpy as np
 
 from pyentrp._common.signal import time_delay_embedding
-from pyentrp._common.validation import FloatArray, IntArray, read_only, settle
+from pyentrp._common.validation import FloatArray, IntArray, freeze, settle
 from pyentrp.distributions.distribution import BINCOUNT_MAX_PATTERNS, Distribution, DistributionKind
 
 
@@ -95,8 +95,8 @@ class PatternSequence:
         # read-only sliding window view over a locally allocated symbol array.
         settle(
             result,
-            codes=read_only(codes),
-            weights=None if weights is None else read_only(weights),
+            codes=freeze(codes),
+            weights=None if weights is None else freeze(weights),
             m=m,
             delay=delay,
             total_outcomes=total_outcomes,

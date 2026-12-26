@@ -13,19 +13,19 @@ from __future__ import annotations
 
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
-from typing import Any, Generic, Literal, Protocol, SupportsFloat, SupportsIndex, TypeVar, cast, overload
+from typing import Generic, Literal, Protocol, SupportsFloat, SupportsIndex, TypeVar, cast, overload
 
 import numpy as np
-from numpy.typing import ArrayLike, NDArray  # noqa: TC002 - resolve annotations at runtime
+from numpy.typing import ArrayLike  # noqa: TC002 - resolve annotations at runtime
 
-from pyentrp._common.validation import FloatArray, Series, as_array, check_length, settle, validate_series
+from pyentrp._common.batch import Features, as_scalar, batch_series, empty_values, read_only_view, store
+from pyentrp._common.validation import FloatArray, Series, check_length, settle, validate_series
 
 S = TypeVar("S")
 R = TypeVar("R", bound=float | dict[str, float])
 T = TypeVar("T")
 
 Kind = Literal["mean", "variance", "difference"]
-Features = dict[str, FloatArray]
 
 
 @dataclass(frozen=True, slots=True)
@@ -113,7 +113,7 @@ def compute_statistic(time_series: ArrayLike, statistic: Statistic[S] | Callable
     array([4, 2])
 
     """
-    x = readonly(validate_series(time_series, keep_integer=True))
+    x = read_only_view(validate_series(time_series, keep_integer=True))
     fitted = fit_statistic(statistic, x)
     check_length(x, fitted.min_length)
     return fitted.compute(DerivedSeries(x))
@@ -216,43 +216,3 @@ class Measure(Generic[S, R]):
         for index in np.ndindex(rows.shape[:-1]):
             store(values, index, self.value(compute_statistic(rows[index], self.statistic)))
         return values
-
-
-def readonly(x: Series) -> Series:
-    """Return a view that cannot change the array of the caller."""
-    if not x.flags.writeable:
-        return x
-    view = x.view()
-    view.flags.writeable = False
-    return view
-
-
-def batch_series(time_series: ArrayLike, axis: SupportsIndex) -> NDArray[Any]:
-    """Return the array with time as its last axis, keeping integers exact."""
-    rows = np.moveaxis(as_array(time_series), axis, -1)
-    if 0 in rows.shape[:-1]:
-        raise ValueError("The batch must contain at least one series.")
-    return rows
-
-
-def as_scalar(value: SupportsFloat) -> float:
-    """Convert a real number, and reject an array even if it has one element."""
-    if isinstance(value, np.ndarray) and value.ndim:
-        raise TypeError("A measure must end with a function that returns one real number.")
-    return float(value)
-
-
-def empty_values(shape: tuple[int, ...], names: tuple[str, ...] | None) -> FloatArray | Features:
-    """Return an array of NaN, or one for each name."""
-    if names is None:
-        return np.full(shape, np.nan)
-    return {name: np.full(shape, np.nan) for name in names}
-
-
-def store(values: FloatArray | Features, index: tuple[int, ...], result: Any) -> None:
-    """Write the result of a measure into the arrays of `empty_values`."""
-    if isinstance(values, dict):
-        for name, array in values.items():
-            array[index] = result[name]
-    else:
-        values[index] = result

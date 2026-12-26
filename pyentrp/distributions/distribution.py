@@ -16,7 +16,7 @@ from typing import Any, Literal, SupportsIndex
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
 
-from pyentrp._common.validation import FloatArray, IntArray, check_integer, read_only
+from pyentrp._common.validation import FloatArray, IntArray, check_integer, freeze
 
 # Largest number of outcomes (such as order!) held in a dense array: patterns are counted with np.bincount up to here,
 # and with np.unique above, and the probability estimators list every outcome only up to here.
@@ -206,10 +206,10 @@ class Distribution:
                 probabilities = scaled / scaled.sum()
             else:
                 probabilities = values / total if total else np.zeros(len(values))
-        values_view = read_only(values)
-        probabilities = read_only(probabilities)
+        values_view = freeze(values)
+        probabilities = freeze(probabilities)
         if outcomes is not None:
-            outcomes = read_only(outcomes)
+            outcomes = freeze(outcomes)
         support_size = np.count_nonzero(probabilities)
         status: DistributionStatus = "ok" if support_size else "zero_weight" if observed_outcomes else "empty"
         # not `settle`: this runs for every distribution, and the direct calls are measurably faster

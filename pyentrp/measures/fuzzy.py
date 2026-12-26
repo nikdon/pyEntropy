@@ -234,7 +234,7 @@ def fuzzy_entropy(
     time_series: ArrayLike,
     *,
     m: SupportsIndex = 2,
-    tolerance: SupportsFloat | None = None,
+    tolerance: Tolerance | None = None,
     exponent: SupportsFloat = 2,
 ) -> float:
     """Calculate fuzzy entropy (FuzzyEn): sample entropy with a degree of similarity instead of a binary match.
@@ -250,12 +250,12 @@ def fuzzy_entropy(
     m : int, default=2
         Embedding dimension: templates of length m are compared with templates of
         length m + 1.
-    tolerance : float, optional
-        Positive tolerance r in the same units as the time series, used in
+    tolerance : float or StandardDeviationTolerance, optional
+        Positive tolerance r, a number being in the units of the series, used in
         ``exp(-(d / r)**exponent)``, where d is the Chebyshev distance between centered
         templates. Chen et al. (2007) use ``exp(-d**n / r)`` instead, which
         depends on the unit of the series; pass ``tolerance=r ** (1 / n)`` and
-        ``exponent=n`` to reproduce it. Defaults to 0.2 * std(time_series).
+        ``exponent=n`` to reproduce it. The default is 0.2 * std(time_series).
     exponent : float, default=2
         Power n of the scaled distance in the membership function; larger values make the boundary sharper.
 

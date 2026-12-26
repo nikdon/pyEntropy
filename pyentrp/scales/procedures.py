@@ -18,20 +18,9 @@ from typing import Any, Generic, Literal, SupportsFloat, SupportsIndex, TypeVar,
 import numpy as np
 from numpy.typing import ArrayLike  # noqa: TC002 - resolve annotations at runtime
 
+from pyentrp._common.batch import Features, as_scalar, batch_series, empty_values, read_only_view, store
 from pyentrp._common.validation import FloatArray, InsufficientDataError, Series, validate_series, warn
-from pyentrp.measure import (
-    DerivedSeries,
-    Features,
-    FittedStatistic,
-    Measure,
-    Statistic,
-    as_scalar,
-    batch_series,
-    empty_values,
-    fit_statistic,
-    readonly,
-    store,
-)
+from pyentrp.measure import DerivedSeries, FittedStatistic, Measure, Statistic, fit_statistic
 from pyentrp.scales.decomposition import CoarseGraining, Grid, scale_grid, tree_grid
 from pyentrp.scales.result import MultiscaleResult
 
@@ -148,7 +137,7 @@ def _traverse(
     )
     first_problem = None
     for row, series in recordings:
-        x = readonly(validate_series(series, keep_integer=True))
+        x = read_only_view(validate_series(series, keep_integer=True))
         fitted = fit_statistic(measure.statistic, x)
         if fitted.check_kind is not None:
             for kind in grid.kinds:

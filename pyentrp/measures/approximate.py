@@ -7,7 +7,7 @@ measure.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import SupportsFloat, SupportsIndex
+from typing import SupportsIndex
 
 import numpy as np
 from numpy.lib.stride_tricks import sliding_window_view
@@ -103,9 +103,7 @@ class TemplatewiseMatching:
         )
 
 
-def approximate_entropy(
-    time_series: ArrayLike, *, m: SupportsIndex = 2, tolerance: SupportsFloat | None = None
-) -> float:
+def approximate_entropy(time_series: ArrayLike, *, m: SupportsIndex = 2, tolerance: Tolerance | None = None) -> float:
     """Calculate approximate entropy (ApEn), which counts each template as matching itself, unlike sample entropy.
 
     ApEn(m, r) = Phi^m - Phi^(m+1). Phi^k is the mean, over all templates of k values, of the log of the
@@ -119,9 +117,9 @@ def approximate_entropy(
         1D series of finite values, with at least m + 1 samples.
     m : int, default=2
         Embedding dimension: templates of m values are compared with templates of m + 1 values (m >= 1).
-    tolerance : float, optional
-        The tolerance r, in the units of the series. Defaults to 0.2 * std(time_series) (population std), or to
-        1.0 for a constant series, where every positive tolerance gives the same result.
+    tolerance : float or StandardDeviationTolerance, optional
+        The tolerance r. A number is in the units of the series. The default is 0.2 * std(time_series)
+        (population std), or 1.0 for a constant series, where every positive tolerance gives the same result.
 
     Returns
     -------

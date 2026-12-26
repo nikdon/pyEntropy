@@ -11,9 +11,7 @@ from collections.abc import Callable, Sequence  # noqa: TC003 - runtime annotati
 from dataclasses import dataclass
 from typing import Literal, SupportsFloat, TypeVar, get_args
 
-import numpy as np
-
-from pyentrp._common.signal import as_float_without_integer_offset
+from pyentrp._common.signal import as_float_without_integer_offset, mean_and_std
 from pyentrp._common.validation import FloatArray, Series, check_choice, settle
 from pyentrp.measure import DerivedSeries, FittedStatistic, Kind
 
@@ -40,7 +38,7 @@ class StandardDeviationTolerance:
     factor: float
     reference: ToleranceReference
 
-    def __init__(self, factor: SupportsFloat = 0.2, reference: ToleranceReference = "original") -> None:
+    def __init__(self, factor: SupportsFloat = 0.2, *, reference: ToleranceReference = "original") -> None:
         """Check and store the settings, described under Attributes."""
         factor = float(factor)
         if not (factor > 0 and math.isfinite(factor)):
@@ -62,14 +60,7 @@ class StandardDeviationTolerance:
         low, high = float(x.min()), float(x.max())
         if low == high:
             return 1.0
-        # Squaring deviations can overflow or underflow long before the radius
-        # itself does. Scale by an exact power of two only for extreme ranges.
-        magnitude = max(abs(low), abs(high))
-        if 1e-135 <= magnitude <= 1e140:
-            radius = self.factor * float(np.std(x))
-        else:
-            exponent = math.frexp(magnitude)[1]
-            radius = self.factor * math.ldexp(float(np.std(np.ldexp(x, -exponent))), exponent)
+        radius = self.factor * mean_and_std(x)[1]
         if radius == 0 or not math.isfinite(radius):
             raise ValueError("The relative tolerance is outside the representable range. Rescale the series or factor.")
         return radius
@@ -90,7 +81,7 @@ def check_tolerance(tolerance: Tolerance) -> float | StandardDeviationTolerance:
     return radius
 
 
-def default_tolerance(tolerance: SupportsFloat | None) -> Tolerance:
+def default_tolerance(tolerance: Tolerance | None) -> Tolerance:
     """Return the setting for the `tolerance` argument of a named function, where None means the default."""
     return DEFAULT_TOLERANCE if tolerance is None else tolerance
 

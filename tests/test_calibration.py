@@ -83,7 +83,8 @@ class TestCalibrationAcrossScales(unittest.TestCase):
             for reference in ("original", "derived"):
                 with self.subTest(statistic=statistic, reference=reference):
                     measure = pe.Measure(
-                        statistic(m=1, tolerance=pe.StandardDeviationTolerance(0.5, reference)), pe.entropy_rate
+                        statistic(m=1, tolerance=pe.StandardDeviationTolerance(0.5, reference=reference)),
+                        pe.entropy_rate,
                     )
                     actual = pe.multiscale(X, measure=measure, scales=[4])
                     radius = 0.5 * np.std(X if reference == "original" else coarse)
@@ -102,7 +103,7 @@ class TestCalibrationAcrossScales(unittest.TestCase):
                                 procedure(series, measure=measure, scales=[4], coarse_graining="variance", **kwargs)
                 for tolerance, radius in (
                     (0.4, 0.4),
-                    (pe.StandardDeviationTolerance(0.5, "derived"), 0.5 * np.std(coarse)),
+                    (pe.StandardDeviationTolerance(0.5, reference="derived"), 0.5 * np.std(coarse)),
                 ):
                     measure = pe.Measure(statistic(m=1, tolerance=tolerance), pe.entropy_rate)
                     actual = pe.multiscale(X, measure=measure, scales=[4], coarse_graining="variance")
@@ -117,7 +118,7 @@ class TestCalibrationAcrossScales(unittest.TestCase):
             counts.append(_brute_match_counts(coarse, 2, 0.5 * np.std(coarse)))
         prefix, extended = np.sum(counts, axis=0)
         measure = pe.Measure(
-            pe.TemplateMatching(m=1, tolerance=pe.StandardDeviationTolerance(0.5, "derived")), pe.entropy_rate
+            pe.TemplateMatching(m=1, tolerance=pe.StandardDeviationTolerance(0.5, reference="derived")), pe.entropy_rate
         )
         actual = pe.refined_composite_multiscale(X, measure=measure, scales=[scale])
         np.testing.assert_allclose(actual, [np.log(prefix / extended)], atol=1e-12, rtol=0)
@@ -125,7 +126,7 @@ class TestCalibrationAcrossScales(unittest.TestCase):
     def test_derived_reference_refits_truncated_hierarchical_root(self):
         x = np.r_[X, 100.0]
         measure = pe.Measure(
-            pe.TemplateMatching(m=1, tolerance=pe.StandardDeviationTolerance(0.5, "derived")), pe.entropy_rate
+            pe.TemplateMatching(m=1, tolerance=pe.StandardDeviationTolerance(0.5, reference="derived")), pe.entropy_rate
         )
         expected = [measure(X), measure((X[::2] + X[1::2]) / 2), measure((X[::2] - X[1::2]) / 2)]
         np.testing.assert_allclose(pe.hierarchical(x, measure=measure, depth=2), expected, atol=1e-12, rtol=0)

@@ -22,7 +22,7 @@ def shannon_entropy(time_series: ArrayLike) -> float:
     Parameters
     ----------
     time_series : np.ndarray | list | str | bytes
-        Sample data; each distinct value (or character of a string) is a symbol, and so is NaN.
+        One-dimensional sample data; each distinct value (or character of a string) is a symbol, and so is NaN.
 
     Returns
     -------
@@ -34,7 +34,7 @@ def shannon_entropy(time_series: ArrayLike) -> float:
     TypeError
         If time_series is not a sequence, such as an iterator, a set or a single number.
     ValueError
-        If time_series is empty.
+        If time_series is empty or not one-dimensional.
 
     Examples
     --------
@@ -51,6 +51,8 @@ def shannon_entropy(time_series: ArrayLike) -> float:
         # NumPy wraps an iterator or a set as one object, which would count as a single symbol
         if values.ndim == 0:
             raise TypeError(f"time_series must be a sequence of values, got {type(time_series).__name__}.")
+        if values.ndim > 1:
+            raise ValueError("time_series must be a 1D array.")
         _, counts = np.unique(values, return_counts=True)
 
     if counts.size == 0:

@@ -13,8 +13,8 @@ from typing import Any
 import numpy as np
 from numpy.typing import NDArray  # noqa: TC002 - resolve annotations at runtime
 
+from pyentrp._common.batch import Features  # noqa: TC001 - runtime annotation
 from pyentrp._common.validation import FloatArray  # noqa: TC001 - runtime annotation
-from pyentrp.measure import Features  # noqa: TC001 - runtime annotation
 
 
 @dataclass(frozen=True, slots=True, eq=False)

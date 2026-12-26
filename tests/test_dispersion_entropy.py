@@ -256,5 +256,15 @@ class TestDispersionLargePatternSpaces(unittest.TestCase):
                 self.assertAlmostEqual(pe.dispersion_entropy(x, classes=classes, m=order), expected, places=12)
 
 
+class TestAmplitude(unittest.TestCase):
+    def test_classes_do_not_depend_on_the_unit(self):
+        """Squares of very large or small samples must not overflow or underflow in the mapping."""
+        x = np.random.default_rng(0).standard_normal(200)
+        for measure in (pe.dispersion_entropy, pe.reverse_dispersion_entropy):
+            for factor in (2.0**700, 2.0**-700):
+                with self.subTest(measure=measure.__name__, factor=factor):
+                    self.assertEqual(measure(x * factor), measure(x))
+
+
 if __name__ == "__main__":
     unittest.main()

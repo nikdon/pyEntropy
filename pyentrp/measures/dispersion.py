@@ -14,7 +14,7 @@ from typing import Literal, SupportsIndex, get_args
 import numpy as np
 from numpy.typing import ArrayLike  # noqa: TC002 - runtime annotation
 
-from pyentrp._common.signal import window_length
+from pyentrp._common.signal import mean_and_std, window_length
 from pyentrp._common.validation import (
     IntArray,
     Series,
@@ -30,10 +30,10 @@ from pyentrp.distributions.patterns import PatternSequence, pattern_distribution
 from pyentrp.distributions.pooling import mean_distribution
 from pyentrp.measure import DerivedSeries, FittedStatistic, compute_statistic
 
-Mapping = Literal["ncdf", "linear"]
+DispersionMapping = Literal["ncdf", "linear"]
 
 
-def mapping_reference(time_series: Series, mapping: Mapping) -> tuple[float, float]:
+def mapping_reference(time_series: Series, mapping: DispersionMapping) -> tuple[float, float]:
     """Return (loc, spread) used to scale values: mean and std for "ncdf", minimum and range for "linear".
 
     The spread is 0.0 for a constant or empty series, and the location is then unused. That is checked
@@ -43,13 +43,13 @@ def mapping_reference(time_series: Series, mapping: Mapping) -> tuple[float, flo
     if time_series.size == 0 or np.ptp(time_series) == 0:
         return 0.0, 0.0
     if mapping == "ncdf":
-        return float(np.mean(time_series)), float(np.std(time_series))
+        return mean_and_std(time_series)
     min_val = float(np.min(time_series))
     return min_val, float(np.max(time_series)) - min_val
 
 
 def map_to_classes(
-    time_series: Series, classes: int, mapping: Mapping, reference: tuple[float, float] | None = None
+    time_series: Series, classes: int, mapping: DispersionMapping, reference: tuple[float, float] | None = None
 ) -> IntArray:
     """Map every sample to a class from 1 to `classes`.
 
@@ -109,7 +109,7 @@ class DispersionPatterns:
     classes: int
     m: int
     delay: int
-    mapping: Mapping
+    mapping: DispersionMapping
     fluctuation: bool
 
     def __init__(
@@ -118,14 +118,14 @@ class DispersionPatterns:
         classes: SupportsIndex = 3,
         m: SupportsIndex = 3,
         delay: SupportsIndex = 1,
-        mapping: Mapping = "ncdf",
+        mapping: DispersionMapping = "ncdf",
         fluctuation: bool = False,
     ) -> None:
         """Check and store the settings, described under Attributes."""
         classes = check_integer("classes", classes, 2)
         m = check_integer("m", m, 1)
         delay = check_integer("delay", delay, 1)
-        check_choice("mapping", mapping, get_args(Mapping))
+        check_choice("mapping", mapping, get_args(DispersionMapping))
         if fluctuation and m < 2:
             raise ValueError("m must be >= 2 with fluctuation=True (patterns are the m - 1 class changes).")
         settle(self, classes=classes, m=m, delay=delay, mapping=mapping, fluctuation=fluctuation)
@@ -190,7 +190,7 @@ def dispersion_entropy(
     classes: SupportsIndex = 3,
     m: SupportsIndex = 3,
     delay: SupportsIndex = 1,
-    mapping: Mapping = "ncdf",
+    mapping: DispersionMapping = "ncdf",
     normalize: bool = False,
     fluctuation: bool = False,
 ) -> float:
@@ -262,7 +262,7 @@ def reverse_dispersion_entropy(
     classes: SupportsIndex = 3,
     m: SupportsIndex = 3,
     delay: SupportsIndex = 1,
-    mapping: Mapping = "ncdf",
+    mapping: DispersionMapping = "ncdf",
     normalize: bool = False,
     fluctuation: bool = False,
 ) -> float:

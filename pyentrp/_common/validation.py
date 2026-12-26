@@ -51,7 +51,7 @@ def settle(frozen: object, **fields: object) -> None:
 DType = TypeVar("DType", bound=np.generic)
 
 
-def read_only(array: NDArray[DType]) -> NDArray[DType]:
+def freeze(array: NDArray[DType]) -> NDArray[DType]:
     """Make an array and the arrays that it views unwritable, and return a view of it."""
     array.setflags(write=False)
     base = array.base
@@ -78,10 +78,10 @@ def check_integer(name: str, value: SupportsIndex, minimum: int, maximum: int | 
         If value is below the minimum or above the maximum (when given).
 
     """
-    try:
-        value = operator.index(value)
-    except TypeError:
-        raise TypeError(f"{name} must be an integer, got {type(value).__name__}.") from None
+    # operator.index would read True as 1
+    if isinstance(value, (bool, np.bool_)) or not hasattr(value, "__index__"):
+        raise TypeError(f"{name} must be an integer, got {type(value).__name__}.")
+    value = operator.index(value)
     if value < minimum:
         raise ValueError(f"{name} must be an integer >= {minimum}.")
     if maximum is not None and value > maximum:
@@ -117,11 +117,15 @@ def validate_series(time_series: ArrayLike, keep_integer: bool = False) -> Float
 
     Raises
     ------
+    TypeError
+        If the series contains complex numbers.
     ValueError
         If the series is not 1D or contains NaN or infinite values.
 
     """
     time_series = as_array(time_series) if keep_integer else np.asarray(time_series)
+    if np.iscomplexobj(time_series):
+        raise TypeError("time_series must contain real numbers.")
     if not (keep_integer and np.issubdtype(time_series.dtype, np.integer)):
         time_series = time_series.astype(float, copy=False)
 

@@ -73,7 +73,7 @@ STATISTICS = (
     pe.WaveletEnergy(wavelet="db2", levels=3),
     pe.DistanceHistogram(m=3, delay=2, bins="rice"),
     pe.TemplateMatching(m=1, tolerance=0.3),
-    pe.FuzzyTemplateMatching(m=1, tolerance=pe.StandardDeviationTolerance(0.3, "derived"), exponent=3),
+    pe.FuzzyTemplateMatching(m=1, tolerance=pe.StandardDeviationTolerance(0.3, reference="derived"), exponent=3),
     pe.TemplatewiseMatching(m=1, tolerance=0.3),
 )
 
@@ -389,6 +389,24 @@ class TestInvalidInput(unittest.TestCase):
             with self.subTest(measure=name):
                 self.assertRaises(ValueError, getattr(pe, name), series, **REQUIRED.get(name, {}))
         self.assertIs(type(pe.shannon_entropy(series)), float)
+
+    def test_complex_series(self):
+        """Reject complex numbers instead of dropping their imaginary parts."""
+        for name in OPTIONS.keys() - {"shannon_entropy"}:
+            with self.subTest(measure=name):
+                self.assertRaises(TypeError, getattr(pe, name), SERIES * 1j, **REQUIRED.get(name, {}))
+
+    def test_bool_is_not_an_integer(self):
+        for call in (partial(pe.sample_entropy, m=True), partial(pe.multiscale, func=np.std, scales=[True, 2])):
+            with self.subTest(call=call), self.assertRaisesRegex(TypeError, "must be an integer, got bool"):
+                call(SERIES)
+
+    def test_scales_is_a_sequence(self):
+        with self.assertRaisesRegex(TypeError, "ordered sequence"):
+            pe.multiscale(SERIES, func=np.std, scales=3)
+
+    def test_shannon_entropy_takes_one_series(self):
+        self.assertRaises(ValueError, pe.shannon_entropy, [[1, 2], [3, 4]])
 
     def test_unknown_named_option(self):
         """Reject a value that is not one of the options, because it could silently select another method."""

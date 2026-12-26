@@ -3,20 +3,7 @@
 Code written for 2.x, ``from pyentrp import entropy as ent``, keeps its names, signatures, defaults and results.
 Every function warns with DeprecationWarning and names its replacement; in these expressions ``pe`` is ``pyentrp``.
 
-Version 3 behavior applies in the following cases, mostly degenerate input for which 2.x gave no meaningful result.
-
-- NaN or infinity raises ValueError in `util_granulate_time_series`, `multiscale_entropy`,
-  `composite_multiscale_entropy` and the permutation entropies.
-- `permutation_entropy`, `multiscale_permutation_entropy` and `weighted_permutation_entropy` raise ValueError for
-  an order or delay below 1, a series without a complete window (2.x returned -0.0 or 0.0) and an order above 20.
-  Order 1 with ``normalize=True`` gives 0.0 (2.x raised ZeroDivisionError).
-- `weighted_permutation_entropy` compares integers exactly (2.x rounded them to floats first, so integers above
-  2**53 could tie). Its weights and the default tolerance of `fuzzy_entropy` no longer overflow or underflow for
-  extreme amplitudes (2.x returned 0.0 or NaN).
-- `shannon_entropy` raises ValueError for an empty series (2.x returned -0.0) and TypeError for a set or another
-  object that is not a sequence. It counts all values of a multidimensional array and the characters of bytes.
-- `time_delay_embedding` and `util_pattern_space` raise ValueError for a dimension or delay below 1.
-- `util_granulate_time_series` and the multiscale functions raise ValueError for a series that is not one-dimensional.
+The few differences, mostly for degenerate input, are listed in ``docs/how-to/migrate-from-2.md``.
 """
 
 from __future__ import annotations
@@ -72,13 +59,6 @@ def _deprecated(replacement: str, note: str = "") -> Callable[[Callable[P, R]], 
         return call
 
     return decorate
-
-
-def _integer(name: str, value: int, minimum: int) -> int:
-    """Check an integer as 2.x did where it validated: a bool is a mistake, not 0 or 1."""
-    if isinstance(value, bool):
-        raise TypeError(f"{name} must be an integer, got bool.")
-    return check_integer(name, value, minimum)
 
 
 def _series(time_series: ArrayLike) -> NDArray[Any]:
@@ -143,6 +123,8 @@ def util_granulate_time_series(time_series: ArrayLike, scale: int) -> NDArray[np
 @_deprecated("pe.shannon_entropy(x)")
 def shannon_entropy(time_series: ArrayLike) -> np.float64:
     """Return the Shannon entropy in bits of the frequencies of the values or characters."""
+    if np.ndim(time_series) > 1:  # 2.x counted all values of a multidimensional array
+        time_series = np.ravel(time_series)
     return np.float64(pe.shannon_entropy(time_series))
 
 
@@ -232,8 +214,8 @@ def rcmse(
     RuntimeWarning, if either pooled count is 0. The tolerance defaults to 0.1 * std of the series.
     """
     x = validate_series(time_series)
-    scale = _integer("scale", scale, 1)
-    sample_length = _integer("sample_length", sample_length, 1)
+    scale = check_integer("scale", scale, 1)
+    sample_length = check_integer("sample_length", sample_length, 1)
     if len(x) < sample_length + 1:
         raise ValueError(f"Time series length ({len(x)}) must be at least sample_length + 1 ({sample_length + 1}).")
     if tolerance is not None and not tolerance > 0:  # the default of a constant series is 0 and is allowed
@@ -263,7 +245,7 @@ def fuzzy_entropy(
     time_series: ArrayLike, sample_length: int = 2, tolerance: float | None = None, n: float = 2
 ) -> float:
     """Return the fuzzy entropy in nats of templates of `sample_length` samples, with exp(-(d / tolerance) ** n)."""
-    m = _integer("sample_length", sample_length, 1)
+    m = check_integer("sample_length", sample_length, 1)
     return pe.fuzzy_entropy(time_series, m=m, tolerance=tolerance, exponent=n)
 
 
@@ -283,9 +265,9 @@ def dispersion_entropy(
         raise TypeError(f"normalize must be a boolean, got {type(normalize).__name__}.")
     return pe.dispersion_entropy(
         time_series,
-        classes=_integer("classes", classes, 2),
-        m=_integer("order", order, 1),
-        delay=_integer("delay", delay, 1),
+        classes=check_integer("classes", classes, 2),
+        m=check_integer("order", order, 1),
+        delay=check_integer("delay", delay, 1),
         mapping=cast("Literal['ncdf', 'linear']", mapping),
         normalize=normalize,
     )

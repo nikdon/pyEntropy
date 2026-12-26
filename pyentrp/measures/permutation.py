@@ -14,6 +14,7 @@ from typing import SupportsFloat, SupportsIndex
 import numpy as np
 from numpy.typing import ArrayLike  # noqa: TC002 - runtime annotation
 
+from pyentrp._common.batch import read_only_view
 from pyentrp._common.signal import rescale_signal, window_length
 from pyentrp._common.validation import (
     FloatArray,
@@ -29,7 +30,7 @@ from pyentrp.distributions.distribution import Distribution  # noqa: TC001 - run
 from pyentrp.distributions.information import jensen_shannon_complexity, shannon
 from pyentrp.distributions.patterns import PatternSequence, pattern_distribution
 from pyentrp.distributions.pooling import mean_distribution
-from pyentrp.measure import DerivedSeries, FittedStatistic, compute_statistic, readonly
+from pyentrp.measure import DerivedSeries, FittedStatistic, compute_statistic
 
 # largest permutation order: pattern ids go up to order! - 1, and 20! - 1 is the last that fits in int64.
 MAX_PERMUTATION_ORDER = 20
@@ -250,7 +251,7 @@ class OrdinalPatterns:
         if self.weights is None:
             return None
         # an own copy: the result may be a view of the series, which a PatternSequence would make read-only
-        weights = np.array(self.weights(readonly(x), self.order, self.delay), dtype=float)
+        weights = np.array(self.weights(read_only_view(x), self.order, self.delay), dtype=float)
         n_windows = len(x) - window_length(self.order, self.delay) + 1
         if weights.shape != (n_windows,) or not (weights.min() >= 0 and weights.max() < math.inf):
             raise ValueError("weights must return one finite nonnegative number for each window.")

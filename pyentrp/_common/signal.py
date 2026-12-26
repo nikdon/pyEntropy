@@ -41,6 +41,14 @@ def rescale_signal(x: FloatArray, *, headroom: int | None = None) -> FloatArray:
     return x if target == exponent else np.ldexp(x, target - exponent)
 
 
+def mean_and_std(x: Series) -> tuple[float, float]:
+    """Return the mean and population standard deviation of a nonempty array at any finite amplitude."""
+    # Squares and sums of the original values can overflow or underflow. Scaling by a power of two is exact.
+    exponent = math.frexp(max(-float(x.min()), float(x.max())))[1]
+    scaled = np.ldexp(x, -exponent)
+    return math.ldexp(float(np.mean(scaled)), exponent), math.ldexp(float(np.std(scaled)), exponent)
+
+
 def window_length(m: int, delay: int) -> int:
     """Return the number of samples that a window of `m` samples taken `delay` apart spans."""
     return (m - 1) * delay + 1
