@@ -53,7 +53,11 @@ def mapping_reference(time_series: Series, mapping: DispersionMapping) -> tuple[
     low, high = float(np.min(time_series)), float(np.max(time_series))
     if low == high:
         return 0.0, 0.0
-    return mean_and_std(time_series) if mapping == DispersionMapping.NCDF else (low, high)
+    match mapping:
+        case DispersionMapping.NCDF:
+            return mean_and_std(time_series)
+        case DispersionMapping.LINEAR:
+            return low, high
 
 
 def map_to_classes(
@@ -78,22 +82,23 @@ def map_to_classes(
     if peak > np.finfo(float).max / 2:
         time_series, first, second = time_series / 2, first / 2, second / 2
 
-    if mapping == DispersionMapping.NCDF:
-        zscores = (time_series - first) / second
-        normal = NormalDist()
-        boundaries = [normal.inv_cdf(k / classes) for k in range(1, classes)]
-        if classes > 16:
-            return np.searchsorted(boundaries, zscores, side="right").astype(np.int64) + 1
-        # a few vectorized comparisons are faster than a binary search per value
-        labels = np.ones(len(zscores), dtype=np.int64)
-        for b in boundaries:
-            labels += zscores >= b
-        return labels
-
-    # Block variances can lie far outside the original range. Bound the values
-    # before the integer conversion so large positive values enter the top class.
-    y = np.clip((time_series - first) / (second - first), 0.0, 1.0)
-    return np.minimum(np.floor(classes * y).astype(np.int64) + 1, classes)
+    match mapping:
+        case DispersionMapping.NCDF:
+            zscores = (time_series - first) / second
+            normal = NormalDist()
+            boundaries = [normal.inv_cdf(k / classes) for k in range(1, classes)]
+            if classes > 16:
+                return np.searchsorted(boundaries, zscores, side="right").astype(np.int64) + 1
+            # a few vectorized comparisons are faster than a binary search per value
+            labels = np.ones(len(zscores), dtype=np.int64)
+            for b in boundaries:
+                labels += zscores >= b
+            return labels
+        case DispersionMapping.LINEAR:
+            # Block variances can lie far outside the original range. Bound the values
+            # before the integer conversion so large positive values enter the top class.
+            y = np.clip((time_series - first) / (second - first), 0.0, 1.0)
+            return np.minimum(np.floor(classes * y).astype(np.int64) + 1, classes)
 
 
 @dataclass(frozen=True, slots=True, init=False)
@@ -170,21 +175,25 @@ class DispersionPatterns:
         )
 
     def _compute(self, reference: tuple[float, float], offset: int, derived: DerivedSeries) -> Distribution:
-        # only means keep the level of the series
-        series = _without_offset(derived.series, offset if derived.kind == SeriesKind.MEAN else 0)
-        if derived.kind == SeriesKind.VARIANCE:
-            reference = mapping_reference(series, self.mapping)
-            outcome_space = self._outcome_space("per series")
-        elif derived.kind == SeriesKind.DIFFERENCE:
-            if self.mapping == DispersionMapping.NCDF:
-                reference = (0.0, reference[1])
-            else:
-                # Half differences of a series within a range lie in [-range / 2, range / 2].
-                half = reference[1] / 2 - reference[0] / 2
-                reference = (-half, half)
-            outcome_space = self._calibrated_space(reference, 0)
-        else:
-            outcome_space = self._calibrated_space(reference, offset)
+        match derived.kind:
+            case SeriesKind.MEAN:
+                # only means keep the level of the series
+                series = _without_offset(derived.series, offset)
+                outcome_space = self._calibrated_space(reference, offset)
+            case SeriesKind.VARIANCE:
+                series = _without_offset(derived.series, 0)
+                reference = mapping_reference(series, self.mapping)
+                outcome_space = self._outcome_space("per series")
+            case SeriesKind.DIFFERENCE:
+                series = _without_offset(derived.series, 0)
+                match self.mapping:
+                    case DispersionMapping.NCDF:
+                        reference = (0.0, reference[1])
+                    case DispersionMapping.LINEAR:
+                        # Half differences of a series within a range lie in [-range / 2, range / 2].
+                        half = reference[1] / 2 - reference[0] / 2
+                        reference = (-half, half)
+                outcome_space = self._calibrated_space(reference, 0)
         return pattern_distribution(self._codes(series, reference), None, self._total_outcomes(), outcome_space)
 
     def _pattern_space(self) -> tuple[int, int]:

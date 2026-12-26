@@ -85,14 +85,14 @@ def _coarse(x: Series, scale: int, method: CoarseGraining) -> Series:
         return x
     b = len(x) // scale
     blocks = x[: b * scale].reshape(b, scale)
-    variance = method == CoarseGraining.VARIANCE
     with np.errstate(over="ignore", invalid="ignore"):
-        if variance:
-            # The rounded mean of a constant block would leave a spurious variance; differences are exactly 0.
-            differences = as_float_without_integer_offset(blocks)
-            result = np.var(differences - differences[:, :1], axis=1, ddof=1)
-        else:
-            result = np.mean(blocks, axis=1)
+        match method:
+            case CoarseGraining.MEAN:
+                result = np.mean(blocks, axis=1)
+            case CoarseGraining.VARIANCE:
+                # The rounded mean of a constant block would leave a spurious variance; differences are exactly 0.
+                differences = as_float_without_integer_offset(blocks)
+                result = np.var(differences - differences[:, :1], axis=1, ddof=1)
     # A reduction can overflow even if the result fits. Recompute only those
     # blocks in binary-scaled units and restore the original units afterward.
     retry = ~np.isfinite(result)
@@ -100,12 +100,13 @@ def _coarse(x: Series, scale: int, method: CoarseGraining) -> Series:
         rows = blocks[retry].astype(float, copy=False)
         _, exponents = np.frexp(np.max(np.abs(rows), axis=1))
         rows = np.ldexp(rows, -exponents[:, None])
-        if variance:
-            rows -= rows[:, :1]
-            result[retry] = np.ldexp(np.var(rows, axis=1, ddof=1), 2 * exponents)
-        else:
-            means = np.clip(np.mean(rows, axis=1), rows.min(axis=1), rows.max(axis=1))
-            result[retry] = np.ldexp(means, exponents)
+        match method:
+            case CoarseGraining.MEAN:
+                means = np.clip(np.mean(rows, axis=1), rows.min(axis=1), rows.max(axis=1))
+                result[retry] = np.ldexp(means, exponents)
+            case CoarseGraining.VARIANCE:
+                rows -= rows[:, :1]
+                result[retry] = np.ldexp(np.var(rows, axis=1, ddof=1), 2 * exponents)
     return result
 
 
@@ -169,11 +170,18 @@ def _scale_cells(
         if method == CoarseGraining.VARIANCE and scale == 1:
             yield Cell(scale, missing=MultiscaleStatus.UNDEFINED_VARIANCE)
             continue
-        wanted = 1 if offsets == "first" else scale
+        # the offsets to use, and the number of them that a scale needs
+        match offsets:
+            case "first":
+                wanted, required = 1, 1
+            case "all":
+                wanted, required = scale, scale
+            case "long_enough":
+                wanted, required = scale, 1
         # Offset j leaves (len(x) - j) // scale samples, so the largest offsets are the first to become too short.
         usable = min(wanted, len(x) - scale * min_length + 1)
         n_samples = len(x) // scale
-        if usable >= (1 if offsets == "long_enough" else wanted):
+        if usable >= required:
             yield Cell(scale, n_samples, _offset_series(x, scale, method, usable))
         else:
             yield Cell(scale, n_samples, missing=MultiscaleStatus.TOO_SHORT)

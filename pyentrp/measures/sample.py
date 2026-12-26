@@ -90,9 +90,13 @@ class TemplateMatches:
     @property
     def status(self) -> SampleStatus:
         """Whether the entropy rate is finite, and if not, which matches are missing."""
-        if self.matches_m1:
-            return SampleStatus.OK
-        return SampleStatus.NO_MATCHES_M1 if self.matches_m else SampleStatus.NO_MATCHES_M
+        match self.matches_m1, self.matches_m:
+            case 0, 0:
+                return SampleStatus.NO_MATCHES_M
+            case 0, _:
+                return SampleStatus.NO_MATCHES_M1
+            case _:
+                return SampleStatus.OK
 
     def entropy_rate(self) -> float:
         """Calculate sample entropy ln(B / A) in nats, warning if no template of length m + 1 matches."""

@@ -97,14 +97,16 @@ def slope_pattern_entropy(patterns: Distribution, *, frequency: SlopeFrequency =
     the number of distinct patterns, as in the original algorithm, see `slope_entropy`.
 
     """
-    if SlopeFrequency(frequency) == SlopeFrequency.WINDOWS:
-        return shannon(patterns)
-    # The counts divided by the number of distinct patterns do not sum to 1, so this is no entropy of a distribution.
-    counts, _ = observations(patterns)
-    counts = counts[counts > 0]
-    p = counts / len(counts)
-    # subtracting from 0 gives +0.0 where a negation gives -0.0
-    return float(0.0 - np.dot(p, np.log2(p)))
+    match SlopeFrequency(frequency):
+        case SlopeFrequency.WINDOWS:
+            return shannon(patterns)
+        case SlopeFrequency.PATTERNS:
+            # The counts divided by the number of distinct patterns do not sum to 1: no entropy of a distribution.
+            counts, _ = observations(patterns)
+            counts = counts[counts > 0]
+            p = counts / len(counts)
+            # subtracting from 0 gives +0.0 where a negation gives -0.0
+            return float(0.0 - np.dot(p, np.log2(p)))
 
 
 def slope_entropy(

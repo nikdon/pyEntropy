@@ -174,10 +174,12 @@ def range_entropy(
 
     # The denominator adds two differences, each at most twice the input peak.
     x = rescale_signal(as_float_without_integer_offset(x), headroom=2)
-    if method == RangeMethod.SAMPLE:
-        b, a = range_pair_counts(x, m, tolerance)
-        return log_match_ratio(b, a)
-    counts_m, counts_m1 = range_template_counts(x, m, tolerance)
-    phi_m = np.mean(np.log((counts_m + 1) / len(counts_m)))
-    phi_m1 = np.mean(np.log((counts_m1 + 1) / len(counts_m1)))
-    return float(phi_m - phi_m1)
+    match method:
+        case RangeMethod.SAMPLE:
+            b, a = range_pair_counts(x, m, tolerance)
+            return log_match_ratio(b, a)
+        case RangeMethod.APPROXIMATE:
+            counts_m, counts_m1 = range_template_counts(x, m, tolerance)
+            phi_m = np.mean(np.log((counts_m + 1) / len(counts_m)))
+            phi_m1 = np.mean(np.log((counts_m1 + 1) / len(counts_m1)))
+            return float(phi_m - phi_m1)

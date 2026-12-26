@@ -92,6 +92,8 @@ build-backend = "poetry.core.masonry.api"
 include = ["pyentrp"]
 # no pythonVersion: the stubs of NumPy 2.5 need Python 3.12 syntax. CI runs pyright on every supported version
 typeCheckingMode = "strict"
+# a match over an enum or a Literal has to handle every member
+reportMatchNotExhaustive = true
 # the package calls its own private names across modules
 reportPrivateUsage = false
 # public functions check their arguments at run time, for callers that do not use a type checker

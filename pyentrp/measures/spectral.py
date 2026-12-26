@@ -117,16 +117,17 @@ class PowerSpectrum:
         if self.band is not None and (fs == 0 or self.band[1] > fs / 2 + 2 * math.ulp(fs / 2)):
             raise InsufficientDataError(f"band goes above {fs / 2:g}, the highest frequency of the series.")
         x = as_float_without_integer_offset(derived.series)
-        if self.method == SpectrumMethod.PERIODOGRAM:
-            n_fft = len(x)
-            power = one_sided_power(x[None, :], np.ones(n_fft))
-        else:
-            n_fft = min(256 if self.nperseg is None else self.nperseg, len(x))
-            hop = n_fft - n_fft // 2
-            segments = sliding_window_view(x, n_fft)[::hop]
-            # periodic Hann window, as scipy.signal.get_window("hann", n_fft)
-            window = 0.5 - 0.5 * np.cos(2.0 * np.pi * np.arange(n_fft) / n_fft)
-            power = one_sided_power(segments, window)
+        match self.method:
+            case SpectrumMethod.PERIODOGRAM:
+                n_fft = len(x)
+                power = one_sided_power(x[None, :], np.ones(n_fft))
+            case SpectrumMethod.WELCH:
+                n_fft = min(256 if self.nperseg is None else self.nperseg, len(x))
+                hop = n_fft - n_fft // 2
+                segments = sliding_window_view(x, n_fft)[::hop]
+                # periodic Hann window, as scipy.signal.get_window("hann", n_fft)
+                window = 0.5 - 0.5 * np.cos(2.0 * np.pi * np.arange(n_fft) / n_fft)
+                power = one_sided_power(segments, window)
         first, stop = 0, len(power)
         if self.band is not None:
             # Both band edges are inclusive. Allow for rounding when converting them to bin indices.

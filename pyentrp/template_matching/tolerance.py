@@ -107,12 +107,15 @@ def pooled_tolerance(a: float, b: float) -> float:
 
 def _radius_rule(tolerance: float | StandardDeviationTolerance, original: Series) -> Callable[[FloatArray], float]:
     """Return the function that gives the tolerance r for a series derived from `original`."""
-    if isinstance(tolerance, StandardDeviationTolerance):
-        if tolerance.reference == ToleranceReference.DERIVED:
-            return tolerance._radius
-        radius = tolerance._radius(as_float_without_integer_offset(original))
-    else:
-        radius = tolerance
+    match tolerance:
+        case StandardDeviationTolerance():
+            match tolerance.reference:
+                case ToleranceReference.DERIVED:
+                    return tolerance._radius
+                case ToleranceReference.ORIGINAL:
+                    radius = tolerance._radius(as_float_without_integer_offset(original))
+        case _:
+            radius = tolerance
     return lambda _: radius
 
 

@@ -3,13 +3,14 @@
 from __future__ import annotations
 
 import math
+from collections.abc import Callable  # noqa: TC003 - runtime annotation
 from enum import Enum, StrEnum
 
 import numpy as np
 from numpy.typing import ArrayLike  # noqa: TC002 - runtime annotation
 
 from pyentrp._common.signal import as_float_without_integer_offset
-from pyentrp._common.validation import validate_series
+from pyentrp._common.validation import FloatArray, IntArray, Series, validate_series
 
 
 class Symbolization(StrEnum):
@@ -78,6 +79,12 @@ def lempel_ziv_phrases(symbols: list[int]) -> int:
     return phrases + (1 if matched else 0)
 
 
+def _above(x: Series, center: Callable[[FloatArray], np.floating]) -> IntArray:
+    """Return 1 for every value above the center of the series, and 0 for the others."""
+    values = as_float_without_integer_offset(x)
+    return (values > center(values)).astype(np.int64)
+
+
 def lempel_ziv_complexity(
     time_series: ArrayLike,
     *,
@@ -130,12 +137,13 @@ def lempel_ziv_complexity(
     if len(x) == 0:
         raise ValueError("time_series must not be empty.")
 
-    if symbolize == Symbolization.NONE:
-        symbols = np.unique(x, return_inverse=True)[1].ravel()
-    else:
-        x = as_float_without_integer_offset(x)
-        threshold = np.median(x) if symbolize == Symbolization.MEDIAN else np.mean(x)
-        symbols = (x > threshold).astype(np.int64)
+    match symbolize:
+        case Symbolization.NONE:
+            symbols = np.unique(x, return_inverse=True)[1].ravel()
+        case Symbolization.MEDIAN:
+            symbols = _above(x, np.median)
+        case Symbolization.MEAN:
+            symbols = _above(x, np.mean)
     # Labels are contiguous, but a rounded mean can encode every sample as 1.
     alphabet = np.ptp(symbols) + 1
     if normalize and alphabet == 1:

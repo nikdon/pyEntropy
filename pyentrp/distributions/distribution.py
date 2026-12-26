@@ -233,29 +233,29 @@ class Distribution:
         outcome_space: tuple[object, ...] | str | None,
     ) -> Distribution:
         result = object.__new__(cls)
-        if kind == DistributionKind.PROBABILITIES:
-            probabilities = values.astype(float, copy=False)
-        else:
-            # Sum integer counts in float to avoid integer overflow. Scale very
-            # large weights only when the sum cannot fit in a float.
-            if kind == DistributionKind.COUNTS:
-                total = float(values.sum(dtype=float))
-            else:
+        match kind:
+            case DistributionKind.PROBABILITIES:
+                probabilities = values.astype(float, copy=False)
+            case DistributionKind.COUNTS:
+                # Sum integer counts in float to avoid integer overflow.
+                probabilities = _normalized(values, float(values.sum(dtype=float)))
+            case DistributionKind.WEIGHTS:
+                # very large weights may have a sum that does not fit in a float
                 with np.errstate(over="ignore"):
                     total = float(values.sum(dtype=float))
-            if math.isinf(total):
-                scaled = values / values.max()
-                probabilities = scaled / scaled.sum()
-            else:
-                probabilities = values / total if total else np.zeros(len(values))
+                probabilities = _normalized(values, total)
         values_view = freeze(values)
         probabilities = freeze(probabilities)
         if outcomes is not None:
             outcomes = freeze(outcomes)
-        support_size = np.count_nonzero(probabilities)
-        status = DistributionStatus.OK
-        if not support_size:
-            status = DistributionStatus.ZERO_WEIGHT if observed_outcomes else DistributionStatus.EMPTY
+        support_size = operator.index(np.count_nonzero(probabilities))
+        match support_size, observed_outcomes:
+            case 0, 0:
+                status = DistributionStatus.EMPTY
+            case 0, _:
+                status = DistributionStatus.ZERO_WEIGHT
+            case _:
+                status = DistributionStatus.OK
         # not `settle`: this runs for every distribution, and the direct calls are measurably faster
         object.__setattr__(result, "_probabilities", probabilities)
         object.__setattr__(result, "outcomes", outcomes)
@@ -268,6 +268,15 @@ class Distribution:
         object.__setattr__(result, "support_size", support_size)
         object.__setattr__(result, "outcome_space", outcome_space)
         return result
+
+
+def _normalized(values: IntArray | FloatArray, total: float) -> FloatArray:
+    """Return the values divided by their sum `total`, or zeros if the sum is 0."""
+    if math.isinf(total):
+        # scale by the largest value first, so that the sum fits
+        scaled = values / values.max()
+        return scaled / scaled.sum()
+    return values / total if total else np.zeros(len(values))
 
 
 def _outcome_array(outcomes: ArrayLike) -> Outcomes:

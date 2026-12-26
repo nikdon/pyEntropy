@@ -48,7 +48,8 @@ You may import any name without an underscore, from any package. How stable a na
 Code should be simple enough to understand, so that it is clear how and why it works.
 
 1. Composition, not inheritance. No class of the library has a subclass (exceptions, protocols and enums
-   aside). A parameter with a few named choices takes a `StrEnum`.
+   aside). A parameter with a few named choices takes a `StrEnum`. Choose between its members with `match` and
+   handle each one, so that pyright reports a forgotten member.
 2. Prefer a function to a class, and the standard library to an own mechanism. There are no operators, decorators or
    registries to learn.
 3. Settings are frozen dataclasses with keyword-only arguments, checked on construction. They compare by value and can
