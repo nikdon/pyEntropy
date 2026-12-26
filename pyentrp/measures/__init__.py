@@ -1,28 +1,29 @@
-"""What does each measure compute from one series?
+"""Entropy and complexity measures of one series.
 
-Each file holds one measure or a close group: the named function, and where there is one, the statistic that is
-computed from a series and the class of its value.
+Each file defines the functions of one measure or of a close group. Some also define its statistic (see
+`pyentrp.measure`). ``sample.py``, ``fuzzy.py`` and ``approximate.py`` also define the class of its value.
 
-- ``shannon.py``: the values of a series, regardless of their order.
-- ``permutation.py``: ordinal patterns, also weighted and amplitude-aware, and statistical complexity.
-- ``bubble.py``: the swaps that sort each window.
-- ``dispersion.py``: patterns of amplitude classes, and reverse dispersion entropy.
-- ``slope.py``: patterns of small and large differences.
-- ``lempel_ziv.py``: the phrases of a sequence of symbols.
-- ``conditional.py``: corrected conditional entropy.
-- ``spectral.py``: the power at each frequency.
-- ``svd.py``: the singular values of the delay-embedding matrix.
-- ``wavelet.py``: the energy at each wavelet level.
-- ``sample.py``: template matches, sample entropy.
-- ``fuzzy.py``: degrees of similarity of templates, fuzzy entropy.
-- ``approximate.py``: template-wise matching with self-matches, approximate entropy.
-- ``range.py``: matches with a distance that is independent of the amplitude.
-- ``cosine_similarity.py``: the angles between templates.
-- ``distance.py``: the distribution of the distances between templates.
+- ``shannon.py``: Shannon entropy, from values regardless of their order.
+- ``permutation.py``: permutation entropy, its variants and statistical complexity, from ordinal patterns.
+- ``bubble.py``: bubble entropy, from the swaps that sort each window.
+- ``dispersion.py``: dispersion and reverse dispersion entropy, from patterns of amplitude classes.
+- ``slope.py``: slope entropy, from patterns of small and large differences.
+- ``lempel_ziv.py``: Lempel-Ziv complexity, from the new phrases in a sequence of symbols.
+- ``conditional.py``: corrected conditional entropy, from each quantized level given the preceding ones.
+- ``spectral.py``: spectral entropy, from the power at each frequency.
+- ``svd.py``: SVD entropy, from the singular values of the delay-embedding matrix.
+- ``wavelet.py``: wavelet entropy, from the energy at each wavelet level.
+- ``sample.py``: sample entropy, from the number of matching templates.
+- ``fuzzy.py``: fuzzy entropy, from degrees of similarity of templates.
+- ``approximate.py``: approximate entropy, from template-wise matching with self-matches.
+- ``range.py``: range entropy, from an amplitude-independent distance.
+- ``cosine_similarity.py``: cosine similarity entropy, from the angles between templates.
+- ``distance.py``: distribution entropy, from the distances between templates.
 
-Start with ``permutation.py``. To add a measure, add a file. The files here do not import each other: what they share
-is in `pyentrp.distributions` and `pyentrp.template_matching`.
-"""  # noqa: D400 - the question that the package answers
+Read ``permutation.py`` first. To add a measure, add a file and export its names here and in ``pyentrp``. The files do
+not import each other. Shared code is in `pyentrp.measure`, `pyentrp.distributions`, `pyentrp.template_matching` and
+`pyentrp._common`.
+"""
 
 from .approximate import TemplatewiseMatches, TemplatewiseMatching, approximate_entropy
 from .bubble import bubble_entropy
