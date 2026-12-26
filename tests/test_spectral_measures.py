@@ -5,7 +5,7 @@ import numpy as np
 
 import pyentrp as pe
 from pyentrp._common.validation import InsufficientDataError
-from pyentrp.measures.wavelet import DAUBECHIES, dwt_step
+from pyentrp.measures.wavelet import dwt_step
 
 RNG = np.random.default_rng(31)
 X = RNG.standard_normal(500)
@@ -17,7 +17,7 @@ def _entropy_bits(power):
 
 
 def _filters(name):
-    low = np.array(DAUBECHIES[name])
+    low = np.array(pe.Wavelet(name).low_pass())
     taps = len(low)
     return low, np.array([(-1) ** (k + 1) * low[taps - 1 - k] for k in range(taps)])
 
@@ -205,7 +205,7 @@ class TestWaveletEntropy(unittest.TestCase):
 
     def test_filters_are_orthonormal(self):
         """Use orthonormal Daubechies filters: unit norm, sum sqrt(2), orthogonal even shifts."""
-        for name in DAUBECHIES:
+        for name in pe.Wavelet:
             low, high = _filters(name)
             with self.subTest(name=name):
                 self.assertAlmostEqual(np.dot(low, low), 1.0, places=12)
@@ -244,7 +244,7 @@ class TestWaveletEntropy(unittest.TestCase):
     def test_constant_float_series(self):
         """Give every detail band zero energy for a constant series."""
         x = np.full(256, 0.1)
-        for wavelet in DAUBECHIES:
+        for wavelet in pe.Wavelet:
             with self.subTest(wavelet=wavelet):
                 self.assertEqual(pe.wavelet_entropy(x, wavelet=wavelet), 0.0)
 
