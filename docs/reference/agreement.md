@@ -1,7 +1,7 @@
 # Agreement with other libraries
 
 The script [`benchmarks/crosscheck.py`](https://github.com/nikdon/pyEntropy/blob/master/benchmarks/crosscheck.py)
-compares pyentrp with EntropyHub 2.0, NeuroKit2 0.3.0, antropy 0.2.3, ordpy and PyWavelets. It runs 123 checks of 31
+compares pyentrp with EntropyHub 2.0, NeuroKit2 0.3.0, antropy 0.2.3, ordpy and PyWavelets. It runs 129 checks of 33
 cases on three signals. All results agree within 1e-12, and most agree within 1e-15.
 
 The results differ where the definitions differ. Each difference below was confirmed by computing the definition of the
@@ -11,8 +11,9 @@ other library and comparing the results, which agree within 1e-12:
   pyentrp keeps every complete block.
 - Multiscale dispersion entropy: EntropyHub maps each coarse-grained series with its own mean and standard deviation.
   pyentrp keeps those of the original series, as the reference code of Azami does.
-- Composite and refined composite multiscale sample entropy: NeuroKit2 selects every k-th sample (time-shift multiscale
-  entropy); pyentrp averages blocks of k samples.
+- Composite and refined composite multiscale sample entropy: NeuroKit2 selects every k-th sample, as
+  `coarse_graining=pe.CoarseGraining.TIME_SHIFT` does. The default of pyentrp averages blocks of k samples. At a scale
+  that does not divide the length of the series, NeuroKit2 drops the remaining samples and pyentrp keeps them.
 - Dispersion entropy: NeuroKit2 uses the sample standard deviation (ddof=1) and divides an entropy in bits by ln(classes
   ** m); pyentrp uses the population standard deviation and divides by log2(classes ** m).
 - Fuzzy entropy: Chen et al. (2007) and EntropyHub compute the similarity of two templates at distance d as exp(-d^n /

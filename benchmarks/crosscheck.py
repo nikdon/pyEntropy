@@ -12,7 +12,8 @@ Every check must agree to 1e-12. Known differences, all from conventions rather 
 - Multiscale dispersion entropy vs EntropyHub: EntropyHub maps each coarse series with its own mean and std; pyentrp
   uses those of the original series, as Azami's reference code does.
 - Refined fuzzy entropy vs EntropyHub: EntropyHub implements RMFE-sigma (coarse-graining by standard deviation).
-- Composite and refined MSE vs NeuroKit2: NeuroKit2 downsamples (time-shift MSE) instead of averaging.
+- Composite and refined MSE vs NeuroKit2: NeuroKit2 downsamples (time-shift MSE) instead of averaging. The
+  time-shift cases compare it with coarse_graining=TIME_SHIFT.
 - Dispersion entropy vs NeuroKit2: NeuroKit2 maps classes with the sample std (ddof=1) and divides an entropy in
   bits by ln(c ** m).
 - Fuzzy entropy vs NeuroKit2: the exponent of NeuroKit2 is always 1, which is exponent=1 here, not the default.
@@ -130,6 +131,20 @@ def cases(x):
             )[1]["Value"],
         },
     )
+    divisors = [1, 2, 4, 5, 8]  # of the 1000 samples, so that NeuroKit2 drops none
+    for name, procedure, method in (
+        ("composite", pe.composite_multiscale, "CMSEn"),
+        ("refined composite", pe.refined_composite_multiscale, "RCMSEn"),
+    ):
+        yield (
+            f"time-shift {name} MSE",
+            procedure(x, measure=sample_entropy, scales=divisors, coarse_graining=pe.CoarseGraining.TIME_SHIFT),
+            {
+                "NeuroKit2": lambda method=method: nk.entropy_multiscale(
+                    x, scale=divisors, dimension=2, tolerance=r, method=method
+                )[1]["Value"],
+            },
+        )
     yield (
         "MPE order=3, scales 1-5",
         pe.multiscale(x, measure=pe.Measure(pe.OrdinalPatterns(order=3), pe.shannon), scales=range(1, 6)),
