@@ -270,3 +270,19 @@ class PatternStatisticTests(unittest.TestCase):
         pooled = np.mean([compute_statistic(y, OrdinalPatterns()).probabilities for y in means], axis=0)
         self.assertAlmostEqual(actual[0], shannon(Distribution.from_probabilities(pooled)), places=12)
         self.assertEqual(actual[1], permutation_entropy(x))
+
+
+class TestProbabilitiesInSinglePrecision(unittest.TestCase):
+    def test_accepts_the_rounding_of_the_type(self) -> None:
+        rng = np.random.default_rng(0)
+        for dtype in (np.float16, np.float32):
+            for size in (2, 4, 100, 10_000):
+                weights = rng.random(size).astype(dtype)
+                with self.subTest(dtype=dtype.__name__, size=size):
+                    distribution = Distribution.from_probabilities(weights / weights.sum())
+                    self.assertAlmostEqual(float(distribution.probabilities.sum()), 1.0, places=12)
+
+    def test_rejects_a_sum_that_rounding_does_not_explain(self) -> None:
+        for values in (np.array([0.5, 0.499], dtype=np.float32), np.array([0.5, 0.5 - 1e-9])):
+            with self.subTest(dtype=values.dtype.name):
+                self.assertRaisesRegex(ValueError, "sum to one", Distribution.from_probabilities, values)

@@ -177,9 +177,25 @@ class Distribution:
         total_outcomes: SupportsIndex | None = None,
         outcome_space: tuple[object, ...] | str | None = None,
     ) -> Distribution:
-        """Construct from finite nonnegative probabilities summing to one within 1e-12."""
+        """Construct from finite nonnegative probabilities summing to one.
+
+        The sum may differ from one by 1e-12. For float16 and float32 input it may differ by the number of
+        probabilities times the machine epsilon of the type, at most by the square root of that epsilon. The
+        probabilities are then normalized in float64.
+        """
+        given = np.asarray(probabilities)
+        sum_tolerance = 1e-12
+        if given.dtype.kind == "f" and given.dtype.itemsize < np.dtype(float).itemsize:
+            # rounding or normalizing n probabilities in this precision shifts their sum by at most about n epsilons
+            epsilon = float(np.finfo(given.dtype).eps)
+            sum_tolerance = max(sum_tolerance, min(given.size * epsilon, math.sqrt(epsilon)))
         return cls._validated(
-            _real_array(probabilities), DistributionKind.PROBABILITIES, outcomes, total_outcomes, outcome_space
+            _real_array(probabilities),
+            DistributionKind.PROBABILITIES,
+            outcomes,
+            total_outcomes,
+            outcome_space,
+            sum_tolerance=sum_tolerance,
         )
 
     @classmethod
@@ -190,6 +206,8 @@ class Distribution:
         outcomes: ArrayLike | None,
         total_outcomes: SupportsIndex | None,
         outcome_space: tuple[object, ...] | str | None,
+        *,
+        sum_tolerance: float = 1e-12,
     ) -> Distribution:
         if values.ndim != 1 or np.any(values < 0) or not np.isfinite(values).all():
             raise ValueError(f"{kind} must be a 1D array of finite nonnegative values.")
@@ -213,7 +231,7 @@ class Distribution:
                 raise ValueError("outcomes must be unique.")
         if kind == DistributionKind.PROBABILITIES:
             total = float(values.sum())
-            if not math.isclose(total, 1.0, rel_tol=0.0, abs_tol=1e-12):
+            if not math.isclose(total, 1.0, rel_tol=0.0, abs_tol=sum_tolerance):
                 raise ValueError("Probabilities must sum to one.")
             if total != 1.0:
                 values = values / total
