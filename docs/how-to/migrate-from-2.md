@@ -108,8 +108,9 @@ differ:
 - **inf instead of NaN.** If templates of m samples match but no templates of m + 1 samples do, `rcmse` returned NaN.
   `refined_composite_multiscale` returns inf, as `sample_entropy` does. The value is still NaN if no templates match at
   either length. `~np.isfinite(values)` selects both cases.
-- **Masked values, `NaT` and text.** The new API raises an error for each. 2.x used the value under a mask in most
-  functions, turned `NaT` into a number in some and converted text such as `"4"`.
+- **Masked values, `NaT` and text.** The new API raises an error for a masked value. Its measures of numbers also
+  raise one for `NaT` and text. 2.x used the value under a mask in most functions, turned `NaT` into a number in
+  some and converted text such as `"4"`.
 - **Errors.** A series with NaN or infinity and one that is not one-dimensional raise an error. The exception is
   `shannon_entropy`, which accepts NaN and infinity and counts them as values. A single measure also raises an error for
   a series that is empty or too short. A multiscale function instead returns NaN with a warning. See

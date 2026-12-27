@@ -40,8 +40,8 @@
 - Refined composite sample entropy returns inf, not NaN, if templates of m samples match but no templates of m + 1
   samples do.
 - A series with NaN or infinity, or one that is too short, raises an error.
-- A masked value, `NaT` or text in a series raises an error, except in `shannon_entropy`, which counts `NaT` and text as
-  symbols.
+- A masked value in a series, in counts or in probabilities raises an error. `NaT` and text raise one in a measure of
+  numbers. `shannon_entropy` counts them as symbols, and `time_delay_embedding` keeps them in its windows.
 
 ## 2.3.0 (2026-09-20)
 
