@@ -134,6 +134,20 @@ True
 `attribute` collects one attribute of every value. {func}`~pyentrp.compute_statistic` computes the statistic of one
 series.
 
+Take care when you pool dispersion distributions from `statistics` yourself and the series hold integers above 2**53.
+The multiscale functions subtract an offset from each series before they calibrate the mapping to classes. The
+`outcome_space` of the distributions does not record the offset. The `values` are not affected.
+
+- {func}`~pyentrp.pooled_counts` and {func}`~pyentrp.mean_distribution` may combine series at different levels without
+  an error.
+- They may raise `ValueError` for two distributions of the same series, one from a multiscale function and one from
+  {func}`~pyentrp.compute_statistic`.
+
+To avoid both problems, subtract one integer from all series before the calls. Use the same integer for every series,
+and choose it so that all results are at most 2**53 in magnitude. No such integer exists if
+the values of all series together span more than 2**54. Do not subtract the minimum of each series, because
+that removes the difference between their levels.
+
 ## Data with a fixed number of decimals
 
 Averages of decimal numbers are subject to rounding: 0.1 + 0.2 and 0.3 + 0.0 give two different floating-point numbers.
