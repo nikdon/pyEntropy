@@ -104,12 +104,39 @@ def is_list_or_tuple(raw: object) -> bool:
     return isinstance(raw, (list, tuple))
 
 
+def check_unmasked(raw: object) -> None:
+    """Raise ValueError if a value is masked. A conversion to an array would use the value under the mask."""
+    if np.ma.is_masked(raw):
+        raise ValueError("time_series must not contain masked values.")
+
+
+def _check_numbers(array: NDArray[Any]) -> None:
+    """Raise for values that a conversion to float would turn into other numbers: text and missing times."""
+    match array.dtype.kind:
+        case "S" | "U":
+            raise TypeError("time_series must contain real numbers.")
+        case "O" if any(isinstance(value, (str, bytes)) for value in array.flat):
+            raise TypeError("time_series must contain real numbers.")
+        case "M" | "m" if np.any(np.isnat(array)):
+            raise ValueError("time_series must contain only finite values.")
+        case _:
+            pass
+
+
 def as_array(raw: ArrayLike) -> NDArray[Any]:
-    """Convert to an array. Keep large unsigned integers of a list exact, which NumPy alone would round to float."""
+    """Convert to an array of numbers. Raise if a value is masked, a text or a missing time.
+
+    Large unsigned integers of a list stay exact, which NumPy alone would round to float.
+    """
+    check_unmasked(raw)
     array = np.asarray(raw)
-    if is_list_or_tuple(raw) and array.dtype == np.float64 and np.any(array >= 2**63):
-        if all_uint64(np.asarray(raw, dtype=object).flat):
+    if is_list_or_tuple(raw):
+        if array.ndim > 1:  # a batch given as a list of series, each of which may have a mask
+            for row in cast("Iterable[object]", raw):
+                check_unmasked(row)
+        if array.dtype == np.float64 and np.any(array >= 2**63) and all_uint64(np.asarray(raw, dtype=object).flat):
             return np.asarray(raw, dtype=np.uint64)
+    _check_numbers(array)
     return array
 
 
@@ -126,12 +153,12 @@ def validate_series(time_series: ArrayLike, keep_integer: bool = False) -> Float
     Raises
     ------
     TypeError
-        If the series contains complex numbers.
+        If the series contains complex numbers or text.
     ValueError
-        If the series is not 1D or contains NaN or infinite values.
+        If the series is not 1D or contains NaN, NaT, infinite or masked values.
 
     """
-    time_series = as_array(time_series) if keep_integer else np.asarray(time_series)
+    time_series = as_array(time_series)
     if np.iscomplexobj(time_series):
         raise TypeError("time_series must contain real numbers.")
     if not (keep_integer and np.issubdtype(time_series.dtype, np.integer)):

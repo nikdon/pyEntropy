@@ -11,6 +11,7 @@ from collections import Counter
 import numpy as np
 from numpy.typing import ArrayLike  # noqa: TC002 - runtime annotation
 
+from pyentrp._common.validation import check_unmasked
 from pyentrp.distributions.information import shannon_bits
 
 
@@ -43,7 +44,7 @@ def shannon_entropy(time_series: ArrayLike) -> float:
     TypeError
         If time_series is not a sequence, such as an iterator, a set or a single number, or a value is unhashable.
     ValueError
-        If time_series is empty or not one-dimensional.
+        If time_series is empty or not one-dimensional, or a value is masked.
 
     Examples
     --------
@@ -53,6 +54,7 @@ def shannon_entropy(time_series: ArrayLike) -> float:
     2.0
 
     """
+    check_unmasked(time_series)
     if isinstance(time_series, (str, bytes)):
         counts = np.fromiter(Counter(time_series).values(), dtype=float)
     else:

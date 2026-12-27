@@ -61,7 +61,9 @@ The symbols of the literature for the terms and parameters of this package:
 
 ## Input
 
-- The series must be finite. Named functions take one-dimensional lists or arrays. Measures and multiscale functions
+- The series must be finite. A masked value, `NaT` and text raise an error, because a conversion to numbers would
+  replace each of them by a number that the recording does not contain.
+- Named functions take one-dimensional lists or arrays. Measures and multiscale functions
   also accept batches with an explicit `axis` for time.
 - The minimum number of samples depends on the measure and its parameters.
 - Integers above 2**53, such as nanosecond timestamps, are compared and subtracted before they are rounded to floats.
@@ -77,7 +79,8 @@ The symbols of the literature for the terms and parameters of this package:
 |---|---|
 | Wrong type, such as `m=2.5` | `TypeError` |
 | Value out of range, such as `delay=0` | `ValueError` |
-| NaN, infinity or an omitted time axis for a batch | `ValueError` |
+| Text in a series | `TypeError` |
+| NaN, `NaT`, infinity, a masked value or an omitted time axis for a batch | `ValueError` |
 | Series too short for the measure | `ValueError` |
 | Series too short at some scale of a multiscale function | `nan` at that scale, and one `RuntimeWarning` |
 | Sample and range entropy: templates of `m` samples match, but no templates of `m + 1` samples do | `inf`, and a `RuntimeWarning` |

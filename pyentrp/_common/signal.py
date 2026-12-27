@@ -13,7 +13,7 @@ import numpy as np
 from numpy.lib.stride_tricks import sliding_window_view
 from numpy.typing import ArrayLike, NDArray  # noqa: TC002
 
-from pyentrp._common.validation import FloatArray, Series, check_integer
+from pyentrp._common.validation import FloatArray, Series, check_integer, check_unmasked
 
 
 def as_float_without_integer_offset(x: Series) -> FloatArray:
@@ -93,7 +93,7 @@ def time_delay_embedding(time_series: ArrayLike, *, m: SupportsIndex, delay: Sup
     TypeError
         If m or delay is not an integer.
     ValueError
-        If m or delay is below 1, or the series is too short.
+        If m or delay is below 1, the series is too short or a value is masked.
 
     Examples
     --------
@@ -105,5 +105,6 @@ def time_delay_embedding(time_series: ArrayLike, *, m: SupportsIndex, delay: Sup
     """
     m = check_integer("m", m, 1)
     delay = check_integer("delay", delay, 1)
+    check_unmasked(time_series)
     view = sliding_window_view(time_series, window_shape=window_length(m, delay))
     return view[:, ::delay] if delay > 1 else view

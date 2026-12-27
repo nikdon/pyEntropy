@@ -127,6 +127,59 @@ class TestResults(unittest.TestCase):
         self.assertEqual(quietly(ent.multiscale_entropy, x, 1, 2**-24, 2)[1], 0.0)
         self.assertEqual(quietly(ent.composite_multiscale_entropy, x, 1, 2, 2**-24)[1], 0.0)
 
+    def test_block_means_leave_out_masked_values(self):
+        x = np.ma.array([1, 2, 99, 4, 5, 6], mask=[0, 0, 1, 0, 0, 0])
+        np.testing.assert_array_equal(quietly(ent.util_granulate_time_series, x, 2), [1.5, 4.0, 5.5])
+        np.testing.assert_array_equal(
+            quietly(ent.util_granulate_time_series, np.ma.masked_invalid([1, np.nan, 3, 5]), 2), [1.0, 4.0]
+        )
+
+    def test_complex_block_means(self):
+        x = np.array([1 + 1j, 3 + 3j, 5 + 0j, 7 + 2j])
+        np.testing.assert_array_equal(quietly(ent.util_granulate_time_series, x, 2), [2 + 2j, 6 + 1j])
+
+    def test_default_tolerance_leaves_out_masked_values(self):
+        """As in 2.3.0, the standard deviation leaves out masked values, and the template matches do not."""
+        x = np.ma.array(SINE, mask=False, copy=True)
+        x[10] = 40.0
+        x[10] = np.ma.masked
+        radius = 0.1 * np.std(x)
+        np.testing.assert_array_equal(
+            quietly(ent.sample_entropy, x, 3), quietly(ent.sample_entropy, x.data, 3, tolerance=radius)
+        )
+
+    def test_functions_that_read_the_values_under_a_mask(self):
+        x = np.ma.array(SINE, mask=np.arange(len(SINE)) % 9 == 0)
+        for name in (
+            "time_delay_embedding",
+            "util_pattern_space",
+            "permutation_entropy",
+            "weighted_permutation_entropy",
+            "rcmse",
+            "fuzzy_entropy",
+            "dispersion_entropy",
+        ):
+            arguments = FUNCTIONS[name][1][1:]
+            with self.subTest(function=name):
+                function = getattr(ent, name)
+                np.testing.assert_array_equal(quietly(function, x, *arguments), quietly(function, x.data, *arguments))
+
+    def test_shannon_entropy_counts_a_masked_value_as_a_symbol(self):
+        x = np.ma.array([1, 2, 2, 1, 9], mask=[0, 0, 0, 0, 1])
+        self.assert_close(quietly(ent.shannon_entropy, x), -(0.8 * math.log2(0.4) + 0.2 * math.log2(0.2)))
+
+    def test_text_of_numbers(self):
+        """The functions that converted to float in 2.3.0 still do."""
+        numbers = [float(i % 7) for i in range(60)]
+        text = [str(value) for value in numbers]
+        for name in ("weighted_permutation_entropy", "rcmse", "fuzzy_entropy", "dispersion_entropy"):
+            arguments = FUNCTIONS[name][1][1:]
+            with self.subTest(function=name):
+                function = getattr(ent, name)
+                np.testing.assert_array_equal(
+                    quietly(function, text, *arguments), quietly(function, numbers, *arguments)
+                )
+
     def test_coarse_graining_functions_take_a_column(self):
         """Read an (n, 1) column as one series, as 2.3.0 did."""
         calls = (

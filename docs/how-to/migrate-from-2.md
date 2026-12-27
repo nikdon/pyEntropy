@@ -19,8 +19,9 @@ run directly, such as a script. To find all calls, run the program with `python 
 
 Some results differ, mostly for degenerate input for which 2.x gave no meaningful result:
 
-- NaN or infinity raises `ValueError` in `util_granulate_time_series`, `multiscale_entropy`,
-  `composite_multiscale_entropy` and the permutation entropies.
+- NaN, `NaT` or infinity raises `ValueError` in `util_granulate_time_series`, `multiscale_entropy`,
+  `composite_multiscale_entropy` and the permutation entropies. `NaT` also does so in `fuzzy_entropy` and
+  `dispersion_entropy`.
 - `permutation_entropy`, `multiscale_permutation_entropy` and `weighted_permutation_entropy` raise `ValueError` for an
   order or delay below 1, a series without a complete window (2.x returned -0.0 or 0.0) and an order above 20. Order 1
   with `normalize=True` gives 0.0 (2.x raised `ZeroDivisionError`).
@@ -33,6 +34,7 @@ Some results differ, mostly for degenerate input for which 2.x gave no meaningfu
   same, except that it accepts a column.
 - `permutation_entropy` and `multiscale_permutation_entropy` take numbers only. 2.x also ordered strings.
 - Complex input raises `TypeError` in the permutation, dispersion and fuzzy entropies.
+- `util_pattern_space` drops the imaginary part of a list of complex numbers, for which 2.x raised `TypeError`.
 - `dispersion_entropy` and `fuzzy_entropy` subtract large integers exactly, so their results differ from 2.x for
   integers above 2**53.
 - `shannon_entropy` does not convert a list to one type. 2.x counted 1 and `"1"` as one symbol. In a list that holds a
@@ -62,6 +64,9 @@ used `r = 0.1 * np.std(x)` for sample entropy and its multiscale variants.
 | `time_delay_embedding(x, d, delay)` | `pe.time_delay_embedding(x, m=d, delay=delay)` |
 | `util_pattern_space(x, lag, dim)` | `pe.time_delay_embedding(x, m=dim, delay=lag).astype(float)` |
 | `util_granulate_time_series(x, scale)` | `pe.coarse_grain(x, scale=scale)` |
+
+`util_pattern_space` requires `len(x) >= lag * dim`, as in 2.x. `pe.time_delay_embedding` requires only one window,
+`(m - 1) * delay + 1` samples, and so accepts shorter series.
 
 The `sample_length` L of 2.x equals `m + 1` for sample entropy, so L = 3 becomes `m=2`. Fuzzy entropy is the
 exception: its `sample_length` was already `m`. `time_delay_embedding` returns a read-only view, and `.astype(float)`
@@ -103,6 +108,8 @@ differ:
 - **inf instead of NaN.** If templates of m samples match but no templates of m + 1 samples do, `rcmse` returned NaN.
   `refined_composite_multiscale` returns inf, as `sample_entropy` does. The value is still NaN if no templates match at
   either length. `~np.isfinite(values)` selects both cases.
+- **Masked values, `NaT` and text.** The new API raises an error for each. 2.x used the value under a mask in most
+  functions, turned `NaT` into a number in some and converted text such as `"4"`.
 - **Errors.** A series with NaN or infinity and one that is not one-dimensional raise an error. The exception is
   `shannon_entropy`, which accepts NaN and infinity and counts them as values. A single measure also raises an error for
   a series that is empty or too short. A multiscale function instead returns NaN with a warning. See

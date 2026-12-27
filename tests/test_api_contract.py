@@ -431,6 +431,49 @@ class TestInvalidInput(unittest.TestCase):
             with self.subTest(measure=name):
                 self.assertRaises(TypeError, getattr(pe, name), SERIES * 1j, **REQUIRED.get(name, {}))
 
+    def test_masked_values(self):
+        """Reject a mask, because a conversion would use the values under it."""
+        series = np.ma.array(SERIES, mask=False)
+        series[100] = np.ma.masked
+        for name in OPTIONS:
+            with self.subTest(measure=name):
+                self.assertRaisesRegex(ValueError, "masked", getattr(pe, name), series, **REQUIRED.get(name, {}))
+        measure = pe.compositions.permutation_entropy()
+        rows = np.ma.stack([series, series])
+        for batch in (rows, [series, series]):
+            self.assertRaisesRegex(ValueError, "masked", measure, batch, axis=-1)
+            self.assertRaisesRegex(ValueError, "masked", pe.multiscale, batch, scales=[2], measure=measure, axis=-1)
+        self.assertRaisesRegex(ValueError, "masked", pe.coarse_grain, series, scale=2)
+        self.assertRaisesRegex(ValueError, "masked", pe.time_delay_embedding, series, m=2, delay=1)
+
+    def test_a_mask_without_masked_values(self):
+        for name in OPTIONS:
+            with self.subTest(measure=name):
+                function, options = getattr(pe, name), REQUIRED.get(name, {})
+                self.assertEqual(function(np.ma.array(SERIES, mask=False), **options), function(SERIES, **options))
+
+    def test_text(self):
+        """Reject text, except in shannon_entropy, where it is a symbol."""
+        text = [str(value) for value in range(300)]
+        for name in OPTIONS.keys() - {"shannon_entropy"}:
+            for series in (text, np.array(text, dtype=object)):
+                with self.subTest(measure=name, dtype=np.asarray(series).dtype):
+                    self.assertRaisesRegex(
+                        TypeError, "real numbers", getattr(pe, name), series, **REQUIRED.get(name, {})
+                    )
+        self.assertGreater(pe.shannon_entropy(text), 0)
+
+    def test_missing_times(self):
+        """Reject NaT, which a conversion would turn into a number, and accept times without a gap."""
+        times = np.datetime64("2020-01-01") + np.arange(300).astype("timedelta64[D]")
+        for series in (times, times - times[0]):
+            self.assertEqual(pe.permutation_entropy(series), 0.0)
+            gap = series.copy()
+            gap[100] = "NaT"
+            for name in OPTIONS.keys() - {"shannon_entropy"}:
+                with self.subTest(measure=name, dtype=gap.dtype):
+                    self.assertRaisesRegex(ValueError, "finite", getattr(pe, name), gap, **REQUIRED.get(name, {}))
+
     def test_bool_is_not_an_integer(self):
         for call in (partial(pe.sample_entropy, m=True), partial(pe.multiscale, func=np.std, scales=[True, 2])):
             with self.subTest(call=call), self.assertRaisesRegex(TypeError, "must be an integer, got bool"):

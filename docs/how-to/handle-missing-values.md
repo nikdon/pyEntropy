@@ -6,7 +6,8 @@ This guide covers series with gaps, results of `nan` or `inf`, scales with too f
 ## NaN or infinity in the data
 
 If a series contains NaN or infinity, every measure except {func}`~pyentrp.shannon_entropy` raises `ValueError:
-time_series must contain only finite values.` One solution is to analyze the longest segment without gaps, which
+time_series must contain only finite values.` A masked value and `NaT` raise `ValueError` too. To treat the masked
+values of a float array as gaps, pass `x.filled(np.nan)` to the function below. One solution is to analyze the longest segment without gaps, which
 contains only measured values:
 
 ```{testcode}
