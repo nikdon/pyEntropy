@@ -2,6 +2,7 @@
 
 import pickle
 import unittest
+from collections import Counter
 from dataclasses import dataclass
 from functools import partial
 
@@ -82,6 +83,9 @@ class TestMeasure(unittest.TestCase):
         message = "statistic must be a function"
         self.assertRaisesRegex(TypeError, message, pe.compute_statistic, [1, 2, 3], pe.OrdinalPatterns)
         self.assertRaisesRegex(TypeError, message, pe.Measure, pe.OrdinalPatterns, pe.shannon)
+
+    def test_a_class_without_fit_is_a_function_of_a_series(self):
+        self.assertEqual(pe.Measure(Counter, len)([1, 2, 2, 5]), 3.0)
 
     def test_a_statistic_and_a_function_are_independent(self):
         x = [-1, -1, -1, 1]

@@ -118,8 +118,9 @@ def fit_statistic(statistic: Statistic[S] | Callable[[Series], S], x: Series) ->
 
 
 def _check_statistic(statistic: object) -> None:
-    # a class is callable and has `fit`, but it is not a statistic until it is called with its settings
-    if isinstance(statistic, type) or not (callable(statistic) or callable(getattr(statistic, "fit", None))):
+    # a class with `fit` is a statistic only once it is called with its settings; another class is a function
+    has_fit = callable(getattr(statistic, "fit", None))
+    if (isinstance(statistic, type) and has_fit) or not (callable(statistic) or has_fit):
         raise TypeError("statistic must be a function of a series or an object with a fit method.")
 
 
