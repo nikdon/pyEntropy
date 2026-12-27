@@ -107,8 +107,8 @@ The arrays are read-only. The status is one of these values:
 | `DistributionStatus.EMPTY`, `DistributionStatus.ZERO_WEIGHT` | a distribution without observations, or with observations that all have weight 0 |
 
 `status` holds strings, which compare equal to these members, as in `result.status == pe.MultiscaleStatus.TOO_SHORT`.
-The last three rows come from the `status` of the value of the statistic. A value of your own without
-a `status` attribute is OK. For `composite_multiscale`, the status is OK if it is for every offset, else the first other
+The last three rows come from the `status` of the value of the statistic. A value of your own is OK,
+unless its `status` attribute is a string, such as a member of a `StrEnum`. For `composite_multiscale`, the status is OK if it is for every offset, else the first other
 status.
 
 ```{testcode}

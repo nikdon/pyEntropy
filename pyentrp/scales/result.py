@@ -53,8 +53,9 @@ class MultiscaleResult:
         tuple with one value per offset. For `refined_composite_multiscale` it is the pooled value.
     status : np.ndarray of str
         TOO_SHORT, INSUFFICIENT_DATA or UNDEFINED_VARIANCE of `MultiscaleStatus`, or else the `status` attribute of the
-        value of the statistic, and OK if the value has none. For a tuple it is OK if every item is, and otherwise the
-        first status that is not OK. The array holds the strings, which compare equal to the members.
+        value of the statistic if that is a string, such as a member of a `StrEnum`, and OK otherwise. For a tuple it
+        is OK if every item is, and otherwise the first status that is not OK. The array holds the strings, which
+        compare equal to the members.
     n_samples : np.ndarray of int
         Length of the derived series, or of the first one if there are several. A series that is too short still
         reports its length, and UNDEFINED_VARIANCE reports 0.

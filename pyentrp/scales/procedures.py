@@ -119,7 +119,12 @@ def _status(statistic: Any) -> str:
     if type(statistic) is tuple:
         parts = cast("tuple[Any, ...]", statistic)
         return next((status for status in map(_status, parts) if status != MultiscaleStatus.OK), MultiscaleStatus.OK)
-    return getattr(statistic, "status", MultiscaleStatus.OK)
+    # only a string is a status: results of other libraries use the same name for codes of their own
+    match getattr(statistic, "status", None):
+        case str() as status:
+            return status
+        case _:
+            return MultiscaleStatus.OK
 
 
 def _recordings(time_series: ArrayLike, axis: SupportsIndex | None) -> tuple[tuple[int, ...], Iterable[Any]]:

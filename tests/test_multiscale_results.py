@@ -5,6 +5,9 @@ import typing
 import unittest
 import warnings
 from dataclasses import dataclass
+from enum import StrEnum
+from functools import partial
+from types import SimpleNamespace
 
 import numpy as np
 
@@ -266,6 +269,19 @@ class TestResultOfAUserStatistic(unittest.TestCase):
         np.testing.assert_array_equal(
             result.values, pe.composite_multiscale(self.x, scales=[1, 2], measure=self.measure)
         )
+
+    def test_only_a_string_is_a_status(self):
+        class Fit(StrEnum):
+            OK = "ok"
+            FAILED = "failed"
+
+        for given, expected in ((0, "ok"), (None, "ok"), ("failed", "failed"), (Fit.FAILED, "failed"), (Fit.OK, "ok")):
+            with self.subTest(status=given):
+                measure = pe.Measure(
+                    partial(lambda status, series: SimpleNamespace(status=status), given), lambda value: 1.0
+                )
+                result = pe.multiscale([1, 2, 3], measure=measure, scales=[1], diagnostics=True)
+                self.assertEqual(result.status.tolist(), [expected])
 
     def test_hierarchical_reports_node_positions(self):
         result = pe.hierarchical(self.x, depth=2, measure=self.measure, diagnostics=True)
