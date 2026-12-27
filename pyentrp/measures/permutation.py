@@ -154,7 +154,13 @@ WindowWeights = Callable[[Series, int, int], FloatArray]
 
 @dataclass(frozen=True, slots=True)
 class VarianceWeights:
-    """Weight each window by its variance, as in weighted permutation entropy."""
+    """Weight each window by its variance, as in weighted permutation entropy.
+
+    The returned weights are proportional to the variances of the windows, but they are not the variances. A common
+    factor, which depends on the series, the order and the delay, keeps large values from overflowing. Compare only
+    weights from the same series and settings. The entropy does not depend on the factor.
+
+    """
 
     def __call__(self, x: Series, order: int, delay: int) -> FloatArray:
         """Return the weight of each window of `order` samples taken `delay` apart."""
@@ -164,6 +170,9 @@ class VarianceWeights:
 @dataclass(frozen=True, slots=True, init=False)
 class AmplitudeWeights:
     """Weight each window by its level and step sizes, as in amplitude-aware permutation entropy.
+
+    The returned weights are scaled by a common factor, which depends on the series, the order, the delay and
+    `amplitude`. Compare only weights from the same series and settings. The entropy does not depend on the factor.
 
     Attributes
     ----------

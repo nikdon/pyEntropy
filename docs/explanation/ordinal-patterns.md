@@ -62,9 +62,9 @@ ordinal patterns, as in the example.
 
 ## Weighted permutation entropy
 
-{func}`~pyentrp.weighted_permutation_entropy` counts each window with a weight equal to its variance. In the example the
-last window has the largest variance (10.9, against 1.6 to 4.7 for the others). The pattern "mid, high, low" therefore
-receives 57% of the total weight instead of 40%, and the normalized entropy decreases from 0.59 to 0.55.
+{func}`~pyentrp.weighted_permutation_entropy` counts each window with a weight proportional to its variance. In the
+example the last window has the largest variance (10.9, against 1.6 to 4.7 for the others). The pattern "mid, high, low"
+therefore receives 57% of the total weight instead of 40%, and the normalized entropy decreases from 0.59 to 0.55.
 
 - **Use:** signals in which segments of low amplitude should contribute less. An example with `order=3` is a sine wave
   with an amplitude of 1 and 500 samples, followed by 500 samples of noise with a standard deviation of 0.01.
