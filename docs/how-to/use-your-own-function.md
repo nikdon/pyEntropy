@@ -389,7 +389,8 @@ Their results come from AntroPy 0.2.3, NeuroKit2 0.3.0 and EntropyHub 2.0.
 Without the wrapper, a tuple, a dict or an array of several values raises `TypeError`. Wrap an array of one value too:
 NumPy deprecates its conversion to a number, and newer versions raise `TypeError`.
 
-The package passes floats. A function of symbols needs a wrapper that makes the symbols. For example, AntroPy
+Block means are floats. Integers keep their type at scale 1, and at every scale with
+`CoarseGraining.TIME_SHIFT`. A function of symbols needs a wrapper that makes the symbols. For example, AntroPy
 `lziv_complexity` accepts floats without an error, but its result is then meaningless. Pass `lambda s:
 ant.lziv_complexity(s > median)`, where `median = np.median(x)`.
 
