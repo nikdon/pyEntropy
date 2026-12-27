@@ -35,8 +35,8 @@ Some results differ, mostly for degenerate input for which 2.x gave no meaningfu
 - `permutation_entropy` and `multiscale_permutation_entropy` take numbers only. 2.x also ordered strings.
 - Complex input raises `TypeError` in the permutation, dispersion and fuzzy entropies.
 - `util_pattern_space` drops the imaginary part of a list of complex numbers, for which 2.x raised `TypeError`.
-- `dispersion_entropy` and `fuzzy_entropy` subtract large integers exactly, so their results differ from 2.x for
-  integers above 2**53.
+- `weighted_permutation_entropy`, `dispersion_entropy` and `fuzzy_entropy` subtract large integers exactly, so their
+  results differ from 2.x for integers above 2**53.
 - `shannon_entropy` does not convert a list to one type. 2.x counted 1 and `"1"` as one symbol. In a list that holds a
   string, 2.x counted 1 and 1.0 as two symbols.
 
