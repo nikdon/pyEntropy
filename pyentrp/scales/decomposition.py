@@ -13,7 +13,7 @@ from functools import partial
 from typing import Literal, SupportsIndex
 
 import numpy as np
-from numpy.typing import ArrayLike  # noqa: TC002 - resolve annotations at runtime
+from numpy.typing import ArrayLike, NDArray  # noqa: TC002 - resolve annotations at runtime
 
 from pyentrp._common.batch import read_only_view
 from pyentrp._common.signal import as_float_without_integer_offset, integer_offset
@@ -75,47 +75,59 @@ def coarse_grain(
 
     """
     x = validate_series(time_series, keep_integer=True)
-    method = CoarseGraining(method)
-    scale = check_integer("scale", scale, 2 if method == CoarseGraining.VARIANCE else 1)
-    return np.array(_coarse(x, scale, method), dtype=np.float64)
+    derivation = _derivation(CoarseGraining(method))
+    scale = check_integer("scale", scale, derivation.min_scale)
+    return np.array(derivation.derive(x, scale), dtype=np.float64)
 
 
-def _coarse(x: Series, scale: int, method: CoarseGraining) -> Series:
-    """Summarize the blocks of a validated series. The mean at scale 1 is `x` itself, so integers stay exact."""
-    if scale == 1 and method == CoarseGraining.MEAN:
-        return x
+def _blocks(x: Series, scale: int) -> Series:
+    """Return the complete blocks of `scale` samples as the rows of a matrix."""
     b = len(x) // scale
-    blocks = x[: b * scale].reshape(b, scale)
+    return x[: b * scale].reshape(b, scale)
+
+
+# A reduction of a block can overflow even if the result fits. Only such blocks are computed again, in binary-scaled
+# units, and the result is restored to the original units.
+def _binary_scaled(blocks: Series) -> tuple[FloatArray, NDArray[np.intc]]:
+    """Return each row divided by a power of two so that it lies within -1 and 1, and the exponents of those powers."""
+    rows = blocks.astype(float, copy=False)
+    _, exponents = np.frexp(np.max(np.abs(rows), axis=1))
+    return np.ldexp(rows, -exponents[:, None]), exponents
+
+
+def _block_means(x: Series, scale: int) -> Series:
+    """Return the mean of each complete block. At scale 1 it is `x` itself, so integers stay exact."""
+    if scale == 1:
+        return x
+    blocks = _blocks(x, scale)
     with np.errstate(over="ignore", invalid="ignore"):
-        match method:
-            case CoarseGraining.MEAN:
-                result = np.mean(blocks, axis=1)
-            case CoarseGraining.VARIANCE:
-                result = _block_variances(as_float_without_integer_offset(blocks))
-    # A reduction can overflow even if the result fits. Recompute only those
-    # blocks in binary-scaled units and restore the original units afterward.
-    retry = ~np.isfinite(result)
+        means = np.mean(blocks, axis=1)
+    retry = ~np.isfinite(means)
     if np.any(retry):
-        rows = blocks[retry].astype(float, copy=False)
-        _, exponents = np.frexp(np.max(np.abs(rows), axis=1))
-        rows = np.ldexp(rows, -exponents[:, None])
-        match method:
-            case CoarseGraining.MEAN:
-                means = np.clip(np.mean(rows, axis=1), rows.min(axis=1), rows.max(axis=1))
-                result[retry] = np.ldexp(means, exponents)
-            case CoarseGraining.VARIANCE:
-                rows -= rows[:, :1]
-                with np.errstate(over="ignore"):  # a variance that does not fit raises below
-                    result[retry] = np.ldexp(np.var(rows, axis=1, ddof=1), 2 * exponents)
-    if method == CoarseGraining.VARIANCE:
-        # variances that are all 0 although samples differ come from squares too small to hold, not from the series
-        too_small = np.max(result, initial=0.0) < np.finfo(float).tiny and np.any(blocks != blocks[:, :1])
-        if too_small or not np.all(np.isfinite(result)):
-            raise ValueError("The block variances are too large or too small for float64. Rescale time_series.")
-    return result
+        rows, exponents = _binary_scaled(blocks[retry])
+        means[retry] = np.ldexp(np.clip(np.mean(rows, axis=1), rows.min(axis=1), rows.max(axis=1)), exponents)
+    return means
 
 
-def _block_variances(blocks: FloatArray) -> FloatArray:
+def _block_variances(x: Series, scale: int) -> FloatArray:
+    """Return the unbiased variance of each complete block, for blocks of at least 2 samples."""
+    blocks = _blocks(x, scale)
+    with np.errstate(over="ignore", invalid="ignore"):
+        variances = _row_variances(as_float_without_integer_offset(blocks))
+    retry = ~np.isfinite(variances)
+    if np.any(retry):
+        rows, exponents = _binary_scaled(blocks[retry])
+        rows -= rows[:, :1]
+        with np.errstate(over="ignore"):  # a variance that does not fit raises below
+            variances[retry] = np.ldexp(np.var(rows, axis=1, ddof=1), 2 * exponents)
+    # variances that are all 0 although samples differ come from squares too small to hold, not from the series
+    too_small = np.max(variances, initial=0.0) < np.finfo(float).tiny and np.any(blocks != blocks[:, :1])
+    if too_small or not np.all(np.isfinite(variances)):
+        raise ValueError("The block variances are too large or too small for float64. Rescale time_series.")
+    return variances
+
+
+def _row_variances(blocks: FloatArray) -> FloatArray:
     """Return the unbiased variance of each row. Rows of whole numbers with equal variance give equal floats."""
     size = blocks.shape[1]
     # The rounded mean of a constant block would leave a spurious variance; differences are exactly 0.
@@ -137,6 +149,23 @@ def _half_sum(a: FloatArray, b: FloatArray) -> FloatArray:
     if np.any(overflow):
         result[overflow] = a[overflow] / 2.0 + b[overflow] / 2.0
     return result
+
+
+@dataclass(frozen=True, slots=True)
+class _Derivation:
+    """How a coarse-graining derives a series at one scale."""
+
+    derive: Callable[[Series, int], Series]  # takes the series from its offset on, and the scale
+    kind: SeriesKind
+    min_scale: int = 1  # the derived series is undefined below this scale
+
+
+def _derivation(method: CoarseGraining) -> _Derivation:
+    match method:
+        case CoarseGraining.MEAN:
+            return _Derivation(_block_means, SeriesKind.MEAN)
+        case CoarseGraining.VARIANCE:
+            return _Derivation(_block_variances, SeriesKind.VARIANCE, min_scale=2)
 
 
 @dataclass(frozen=True, slots=True)
@@ -176,17 +205,18 @@ _Offsets = Literal["first", "all", "long_enough"]
 
 def scale_grid(scales: Sequence[SupportsIndex], method: CoarseGraining, offsets: _Offsets) -> Grid:
     """Return the grid of the coarse-grained series at each scale, with the wanted offsets."""
-    method = CoarseGraining(method)
+    derivation = _derivation(CoarseGraining(method))
     grid = _check_scales(scales)
-    kinds = () if method == CoarseGraining.VARIANCE and grid == (1,) else (SeriesKind(method),)
-    return Grid(grid, "scale", kinds, partial(_scale_cells, grid, method, offsets))
+    # if no scale derives a series, there is no kind for a statistic to check
+    kinds = (derivation.kind,) if max(grid) >= derivation.min_scale else ()
+    return Grid(grid, "scale", kinds, partial(_scale_cells, grid, derivation, offsets))
 
 
 def _scale_cells(
-    grid: tuple[int, ...], method: CoarseGraining, offsets: _Offsets, x: Series, min_length: int
+    grid: tuple[int, ...], derivation: _Derivation, offsets: _Offsets, x: Series, min_length: int
 ) -> Iterator[Cell]:
     for scale in grid:
-        if method == CoarseGraining.VARIANCE and scale == 1:
+        if scale < derivation.min_scale:
             yield Cell(scale, missing=MultiscaleStatus.UNDEFINED_VARIANCE)
             continue
         # the offsets to use, and the number of them that a scale needs
@@ -201,15 +231,15 @@ def _scale_cells(
         usable = min(wanted, len(x) - scale * min_length + 1)
         n_samples = len(x) // scale
         if usable >= required:
-            yield Cell(scale, n_samples, _offset_series(x, scale, method, usable))
+            yield Cell(scale, n_samples, _offset_series(x, scale, derivation, usable))
         else:
             yield Cell(scale, n_samples, missing=MultiscaleStatus.TOO_SHORT)
 
 
-def _offset_series(x: Series, scale: int, method: CoarseGraining, offsets: int) -> Iterator[DerivedSeries]:
+def _offset_series(x: Series, scale: int, derivation: _Derivation, offsets: int) -> Iterator[DerivedSeries]:
     for offset in range(offsets):
-        series = read_only_view(_coarse(x[offset:], scale, method))
-        yield DerivedSeries(series, scale, SeriesKind(method), offset=offset)
+        series = read_only_view(derivation.derive(x[offset:], scale))
+        yield DerivedSeries(series, scale, derivation.kind, offset=offset)
 
 
 def tree_grid(depth: SupportsIndex) -> Grid:
