@@ -59,6 +59,11 @@ class TestInterface(unittest.TestCase):
                 bare = [parameter.replace(annotation=parameter.empty) for parameter in parameters]
                 self.assertEqual(str(inspect.Signature(bare)), expected)
 
+    def test_normalize_takes_any_truthy_value(self):
+        for function in (ent.permutation_entropy, ent.weighted_permutation_entropy):
+            with self.subTest(function.__name__):
+                self.assertEqual(quietly(function, SINE, normalize=1), quietly(function, SINE, normalize=True))
+
     def test_warns_once_at_the_caller_and_names_a_runnable_replacement(self):
         for name, (_, args) in FUNCTIONS.items():
             with self.subTest(name):

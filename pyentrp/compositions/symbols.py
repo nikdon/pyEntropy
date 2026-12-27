@@ -5,6 +5,7 @@ from __future__ import annotations
 from functools import partial
 from typing import SupportsFloat, SupportsIndex
 
+from pyentrp._common.validation import check_boolean
 from pyentrp.distributions import Distribution, disequilibrium, shannon
 from pyentrp.measure import Measure
 from pyentrp.measures import DispersionPatterns, SlopePatterns
@@ -57,6 +58,7 @@ def dispersion_entropy(
 
     """
     patterns = DispersionPatterns(classes=classes, m=m, delay=delay, mapping=mapping, fluctuation=fluctuation)
+    normalize = check_boolean("normalize", normalize)
     return Measure(patterns, partial(shannon, normalize=normalize))
 
 
@@ -101,6 +103,7 @@ def reverse_dispersion_entropy(
 
     """
     patterns = DispersionPatterns(classes=classes, m=m, delay=delay, mapping=mapping, fluctuation=fluctuation)
+    normalize = check_boolean("normalize", normalize)
     return Measure(patterns, partial(disequilibrium, normalize=normalize))
 
 

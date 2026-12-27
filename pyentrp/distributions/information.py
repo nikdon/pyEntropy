@@ -12,7 +12,7 @@ from typing import SupportsFloat
 
 import numpy as np
 
-from pyentrp._common.validation import FloatArray, check_order
+from pyentrp._common.validation import FloatArray, check_boolean, check_order
 from pyentrp.distributions.distribution import Distribution, DistributionStatus
 
 
@@ -54,11 +54,13 @@ def shannon(distribution: Distribution, *, normalize: bool = False) -> float:
 
     Raises
     ------
+    TypeError
+        If `normalize` is not a boolean.
     ValueError
         If `normalize` is True and `total_outcomes` is unknown.
 
     """
-    total_outcomes = _require_total_outcomes(distribution) if normalize else None
+    total_outcomes = _require_total_outcomes(distribution) if check_boolean("normalize", normalize) else None
     if distribution.status != DistributionStatus.OK:
         return 0.0
     return _normalize_bits(shannon_bits(_positive_probabilities(distribution)), total_outcomes)
@@ -83,12 +85,14 @@ def renyi(distribution: Distribution, *, q: SupportsFloat = 2.0, normalize: bool
 
     Raises
     ------
+    TypeError
+        If `normalize` is not a boolean.
     ValueError
         If q is out of range, or `normalize` is True and `total_outcomes` is unknown.
 
     """
     q = check_order(q)
-    total_outcomes = _require_total_outcomes(distribution) if normalize else None
+    total_outcomes = _require_total_outcomes(distribution) if check_boolean("normalize", normalize) else None
     if distribution.status != DistributionStatus.OK:
         return 0.0
     p = _positive_probabilities(distribution)
@@ -139,12 +143,14 @@ def tsallis(distribution: Distribution, *, q: SupportsFloat = 2.0, normalize: bo
 
     Raises
     ------
+    TypeError
+        If `normalize` is not a boolean.
     ValueError
         If q is out of range, or `normalize` is True and `total_outcomes` is unknown.
 
     """
     q = check_order(q)
-    total_outcomes = _require_total_outcomes(distribution) if normalize else None
+    total_outcomes = _require_total_outcomes(distribution) if check_boolean("normalize", normalize) else None
     if distribution.status != DistributionStatus.OK:
         return 0.0
     p = _positive_probabilities(distribution)
@@ -216,6 +222,8 @@ def disequilibrium(distribution: Distribution, *, normalize: bool = False) -> fl
 
     Raises
     ------
+    TypeError
+        If `normalize` is not a boolean.
     ValueError
         If `total_outcomes` is unknown.
 
@@ -225,6 +233,7 @@ def disequilibrium(distribution: Distribution, *, normalize: bool = False) -> fl
            Letters A, 209(5-6), 321-326.
 
     """
+    normalize = check_boolean("normalize", normalize)
     total_outcomes = _require_total_outcomes(distribution)
     if distribution.status != DistributionStatus.OK or total_outcomes <= 1:
         return 0.0

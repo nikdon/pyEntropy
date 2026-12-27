@@ -29,6 +29,7 @@ from pyentrp._common.validation import (
     InsufficientDataError,
     IntArray,
     Series,
+    check_boolean,
     validate_series,
     warn,
 )
@@ -146,6 +147,7 @@ def _traverse(
     diagnostics: bool,
 ) -> FloatArray | Features | MultiscaleResult:
     """Fill one value for each series and coordinate. A value that needs more data stays NaN, with one warning."""
+    diagnostics = check_boolean("diagnostics", diagnostics)
     batch, recordings = _recordings(time_series, axis)
     shape = (*batch, len(grid.coordinates))
     values = empty_values(shape, measure.names)
@@ -309,6 +311,7 @@ def multiscale(
     ------
     TypeError
         If scales is not an ordered sequence of integers, or not exactly one of measure and func is given.
+        If diagnostics is not a boolean.
     ValueError
         If the scales are empty, repeated or not positive, the series or a setting is invalid, or the block variances
         are too large or too small for float64.
@@ -592,6 +595,7 @@ def hierarchical(
     ------
     TypeError
         If depth is not an integer, or not exactly one of measure and func is given.
+        If diagnostics is not a boolean.
     ValueError
         If depth is below 1 or above 20, the series or a setting is invalid, or depth > 1 and the settings have no
         meaning for half differences.

@@ -300,7 +300,7 @@ def permutation_entropy(
     Raises
     ------
     TypeError
-        If order or delay is not an integer.
+        If order or delay is not an integer, or normalize is not a boolean.
     ValueError
         If order or delay is below 1, or order is above 20.
         If time_series is not 1D, contains non-finite values or has fewer than (order - 1) * delay + 1
@@ -365,7 +365,7 @@ def weighted_permutation_entropy(
     Raises
     ------
     TypeError
-        If order or delay is not an integer.
+        If order or delay is not an integer, or normalize is not a boolean.
     ValueError
         If order or delay is below 1, or order is above 20.
         If time_series is not 1D, contains non-finite values or has fewer than (order - 1) * delay + 1
@@ -433,7 +433,7 @@ def amplitude_aware_permutation_entropy(
     Raises
     ------
     TypeError
-        If order or delay is not an integer.
+        If order or delay is not an integer, or normalize is not a boolean.
     ValueError
         If order or delay is below 1, order is above 20, or amplitude is outside [0, 1].
         If time_series is not 1D, contains non-finite values or is too short.

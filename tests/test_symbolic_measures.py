@@ -83,6 +83,8 @@ class TestCorrectedConditionalEntropy(unittest.TestCase):
         self.assertRaises(ValueError, pe.corrected_conditional_entropy, X, levels=1)
         self.assertRaises(ValueError, pe.corrected_conditional_entropy, X, levels=6, max_length=0)
         self.assertRaises(TypeError, pe.corrected_conditional_entropy, X, levels=6.0)
+        self.assertRaisesRegex(ValueError, "levels must be", pe.corrected_conditional_entropy, X, levels=2**53 + 1)
+        self.assertGreaterEqual(pe.corrected_conditional_entropy(X, levels=2**53), 0.0)
         self.assertRaises(ValueError, pe.corrected_conditional_entropy, [1.0])
 
 
@@ -222,7 +224,7 @@ class TestLempelZivComplexity(unittest.TestCase):
         c = self._phrases(b)
         self.assertEqual(pe.lempel_ziv_complexity(X, normalize=False), c)
         self.assertAlmostEqual(pe.lempel_ziv_complexity(X), c * math.log2(len(b)) / len(b), places=12)
-        self.assertEqual(pe.lempel_ziv_complexity(X, normalize=1), pe.lempel_ziv_complexity(X))
+        self.assertRaises(TypeError, pe.lempel_ziv_complexity, X, normalize=1)
         m = (X > np.mean(X)).astype(int).tolist()
         self.assertEqual(pe.lempel_ziv_complexity(X, symbolize="mean", normalize=False), self._phrases(m))
 

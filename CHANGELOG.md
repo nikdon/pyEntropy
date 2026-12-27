@@ -40,6 +40,7 @@
 - Refined composite sample entropy returns inf, not NaN, if templates of m samples match but no templates of m + 1
   samples do.
 - A series with NaN or infinity, or one that is too short, raises an error.
+- A boolean setting such as `normalize` takes `True` or `False`. Other values raise `TypeError`.
 - A masked value in a series, in counts or in probabilities raises an error. `NaT` and text raise one in a measure of
   numbers. `shannon_entropy` counts them as symbols, and `time_delay_embedding` keeps them in its windows.
 

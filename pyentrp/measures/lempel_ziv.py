@@ -10,7 +10,7 @@ import numpy as np
 from numpy.typing import ArrayLike  # noqa: TC002 - runtime annotation
 
 from pyentrp._common.signal import as_float_without_integer_offset, rescale_signal
-from pyentrp._common.validation import FloatArray, IntArray, Series, validate_series
+from pyentrp._common.validation import FloatArray, IntArray, Series, check_boolean, validate_series
 
 
 class Symbolization(StrEnum):
@@ -117,6 +117,8 @@ def lempel_ziv_complexity(
 
     Raises
     ------
+    TypeError
+        If normalize is not a boolean.
     ValueError
         If symbolize is unknown, or time_series is empty, not 1D or contains non-finite values.
 
@@ -134,6 +136,7 @@ def lempel_ziv_complexity(
 
     """
     symbolize = Symbolization(symbolize)
+    normalize = check_boolean("normalize", normalize)
     x = validate_series(time_series, keep_integer=True)
     if len(x) == 0:
         raise ValueError("time_series must not be empty.")

@@ -43,7 +43,7 @@ class SeriesKind(StrEnum):
     __repr__ = Enum.__str__
 
 
-@dataclass(frozen=True, slots=True)
+@dataclass(frozen=True, slots=True, eq=False)
 class DerivedSeries:
     """One series and its place in a multiscale decomposition.
 

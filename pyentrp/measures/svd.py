@@ -83,7 +83,7 @@ def svd_entropy(
     Raises
     ------
     TypeError
-        If m or delay is not an integer.
+        If m or delay is not an integer, or normalize is not a boolean.
     ValueError
         If m or delay is below 1, or time_series is not 1D, contains non-finite values or has fewer
         than (m - 1) * delay + 1 samples.

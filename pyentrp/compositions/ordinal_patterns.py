@@ -5,7 +5,7 @@ from __future__ import annotations
 from functools import partial
 from typing import SupportsFloat, SupportsIndex
 
-from pyentrp._common.validation import check_order
+from pyentrp._common.validation import check_boolean, check_order
 from pyentrp.distributions import Distribution, jensen_shannon_complexity, renyi, shannon, tsallis
 from pyentrp.measure import Measure
 from pyentrp.measures import AmplitudeWeights, OrdinalPatterns, VarianceWeights
@@ -41,6 +41,7 @@ def permutation_entropy(
         measure for time series. Physical Review Letters, 88(17), 174102.
 
     """
+    normalize = check_boolean("normalize", normalize)
     return Measure(OrdinalPatterns(order=order, delay=delay), partial(shannon, normalize=normalize))
 
 
@@ -71,6 +72,7 @@ def weighted_permutation_entropy(
 
     """
     patterns = OrdinalPatterns(order=order, delay=delay, weights=VarianceWeights())
+    normalize = check_boolean("normalize", normalize)
     return Measure(patterns, partial(shannon, normalize=normalize))
 
 
@@ -102,6 +104,7 @@ def amplitude_aware_permutation_entropy(
 
     """
     patterns = OrdinalPatterns(order=order, delay=delay, weights=AmplitudeWeights(amplitude=amplitude))
+    normalize = check_boolean("normalize", normalize)
     return Measure(patterns, partial(shannon, normalize=normalize))
 
 
@@ -129,7 +132,7 @@ def renyi_permutation_entropy(
     Raises
     ------
     TypeError
-        If order or delay is not an integer.
+        If order or delay is not an integer, or normalize is not a boolean.
     ValueError
         If order, delay or q is out of range.
 
@@ -144,7 +147,11 @@ def renyi_permutation_entropy(
     0.848
 
     """
-    return Measure(OrdinalPatterns(order=order, delay=delay), partial(renyi, q=check_order(q), normalize=normalize))
+    normalize = check_boolean("normalize", normalize)
+    return Measure(
+        OrdinalPatterns(order=order, delay=delay),
+        partial(renyi, q=check_order(q), normalize=normalize),
+    )
 
 
 def tsallis_permutation_entropy(
@@ -171,7 +178,7 @@ def tsallis_permutation_entropy(
     Raises
     ------
     TypeError
-        If order or delay is not an integer.
+        If order or delay is not an integer, or normalize is not a boolean.
     ValueError
         If order, delay or q is out of range.
 
@@ -186,7 +193,11 @@ def tsallis_permutation_entropy(
     0.444
 
     """
-    return Measure(OrdinalPatterns(order=order, delay=delay), partial(tsallis, q=check_order(q), normalize=normalize))
+    normalize = check_boolean("normalize", normalize)
+    return Measure(
+        OrdinalPatterns(order=order, delay=delay),
+        partial(tsallis, q=check_order(q), normalize=normalize),
+    )
 
 
 def statistical_complexity(*, order: SupportsIndex = 3, delay: SupportsIndex = 1) -> Measure[Distribution, float]:

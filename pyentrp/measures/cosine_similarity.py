@@ -10,7 +10,14 @@ import numpy as np
 from numpy.typing import ArrayLike  # noqa: TC002 - runtime annotation
 
 from pyentrp._common.signal import as_float_without_integer_offset, rescale_signal, window_length
-from pyentrp._common.validation import FloatArray, check_fraction, check_integer, check_length, validate_series
+from pyentrp._common.validation import (
+    FloatArray,
+    check_boolean,
+    check_fraction,
+    check_integer,
+    check_length,
+    validate_series,
+)
 from pyentrp.template_matching.search import CHUNK_ROWS, LATER
 
 
@@ -98,7 +105,7 @@ def cosine_similarity_entropy(
     Raises
     ------
     TypeError
-        If m or delay is not an integer.
+        If m or delay is not an integer, or zero_median is not a boolean.
     ValueError
         If m or delay is below 1, tolerance is outside (0, 1), or time_series is not 1D, contains
         non-finite values or has fewer than two templates.
@@ -120,6 +127,7 @@ def cosine_similarity_entropy(
     m = check_integer("m", m, 1)
     delay = check_integer("delay", delay, 1)
     tolerance = check_fraction("tolerance", tolerance, closed=False)
+    zero_median = check_boolean("zero_median", zero_median)
     check_length(x, window_length(m, delay) + 1)  # two templates
     n_win = len(x) - (m - 1) * delay
     if zero_median:

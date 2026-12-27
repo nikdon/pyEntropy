@@ -186,7 +186,7 @@ def spectral_entropy(
     Raises
     ------
     TypeError
-        If nperseg is not an integer with method=SpectrumMethod.WELCH.
+        If nperseg is not an integer with method=SpectrumMethod.WELCH, or normalize is not a boolean.
     ValueError
         If fs is not a positive finite number, method is unknown, or nperseg < 2 with method=SpectrumMethod.WELCH.
         If band is not an increasing pair within [0, fs / 2] or holds fewer than two frequencies.

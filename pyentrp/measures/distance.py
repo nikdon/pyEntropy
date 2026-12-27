@@ -189,7 +189,7 @@ def distribution_entropy(
     Raises
     ------
     TypeError
-        If m, delay or bins is not an integer (bins may also name a rule).
+        If m, delay or bins is not an integer (bins may also name a rule), or normalize is not a boolean.
     ValueError
         If m or delay is below 1, bins is below 2 or an unknown rule, or time_series is not 1D, contains
         non-finite values or has fewer than two templates.

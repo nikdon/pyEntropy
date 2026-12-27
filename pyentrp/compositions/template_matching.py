@@ -5,6 +5,7 @@ from __future__ import annotations
 from functools import partial
 from typing import SupportsFloat, SupportsIndex
 
+from pyentrp._common.validation import check_boolean
 from pyentrp.distributions import Distribution, shannon
 from pyentrp.measure import Measure
 from pyentrp.measures import (
@@ -141,4 +142,5 @@ def distribution_entropy(
            Engineering & Computing, 53(1), 77-87.
 
     """
+    normalize = check_boolean("normalize", normalize)
     return Measure(DistanceHistogram(m=m, delay=delay, bins=bins), partial(shannon, normalize=normalize))

@@ -5,7 +5,7 @@ from __future__ import annotations
 from functools import partial
 from typing import SupportsFloat, SupportsIndex
 
-from pyentrp._common.validation import check_order
+from pyentrp._common.validation import check_boolean, check_order
 from pyentrp.distributions import Distribution, renyi, shannon, tsallis
 from pyentrp.measure import Measure
 from pyentrp.measures import PowerSpectrum, SingularSpectrum, WaveletEnergy
@@ -52,6 +52,7 @@ def spectral_entropy(
 
     """
     spectrum = PowerSpectrum(fs=fs, method=method, nperseg=nperseg, band=band)
+    normalize = check_boolean("normalize", normalize)
     return Measure(spectrum, partial(shannon, normalize=normalize))
 
 
@@ -81,6 +82,7 @@ def svd_entropy(
            Computing, 37(1), 93-98.
 
     """
+    normalize = check_boolean("normalize", normalize)
     return Measure(SingularSpectrum(m=m, delay=delay), partial(shannon, normalize=normalize))
 
 
@@ -112,6 +114,7 @@ def wavelet_entropy(
            Journal of Neuroscience Methods, 105(1), 65-75.
 
     """
+    normalize = check_boolean("normalize", normalize)
     return Measure(WaveletEnergy(wavelet=wavelet, levels=levels), partial(shannon, normalize=normalize))
 
 
@@ -143,7 +146,7 @@ def renyi_wavelet_entropy(
     Raises
     ------
     TypeError
-        If levels is not an integer.
+        If levels is not an integer, or normalize is not a boolean.
     ValueError
         If wavelet, levels or q is out of range.
 
@@ -163,6 +166,7 @@ def renyi_wavelet_entropy(
 
     """
     energy = WaveletEnergy(wavelet=wavelet, levels=levels)
+    normalize = check_boolean("normalize", normalize)
     return Measure(energy, partial(renyi, q=check_order(q), normalize=normalize))
 
 
@@ -194,7 +198,7 @@ def tsallis_wavelet_entropy(
     Raises
     ------
     TypeError
-        If levels is not an integer.
+        If levels is not an integer, or normalize is not a boolean.
     ValueError
         If wavelet, levels or q is out of range.
 
@@ -214,4 +218,5 @@ def tsallis_wavelet_entropy(
 
     """
     energy = WaveletEnergy(wavelet=wavelet, levels=levels)
+    normalize = check_boolean("normalize", normalize)
     return Measure(energy, partial(tsallis, q=check_order(q), normalize=normalize))

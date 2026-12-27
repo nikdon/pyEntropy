@@ -10,7 +10,15 @@ import numpy as np
 from numpy.typing import ArrayLike  # noqa: TC002 - runtime annotation
 
 from pyentrp._common.signal import as_float_without_integer_offset, rescale_signal
-from pyentrp._common.validation import Counts, FloatArray, IntArray, check_integer, check_length, validate_series
+from pyentrp._common.validation import (
+    Counts,
+    FloatArray,
+    IntArray,
+    check_boolean,
+    check_integer,
+    check_length,
+    validate_series,
+)
 
 
 def quantize(x: FloatArray, levels: int) -> IntArray:
@@ -98,7 +106,7 @@ def corrected_conditional_entropy(
     time_series : np.ndarray | list
         1D series of finite values.
     levels : int, default=6
-        Number of quantization levels (>= 2). Porta et al. use 6.
+        Number of quantization levels (2 to 2**53). Porta et al. use 6.
     max_length : int, optional
         Largest pattern length L. By default L grows until every pattern occurs once. Beyond that length,
         CCE(L) = E(1) - ln((w + 1) / w), where w = n - L + 1 is the number of windows. CCE(L) therefore falls as
@@ -116,9 +124,9 @@ def corrected_conditional_entropy(
     Raises
     ------
     TypeError
-        If levels or max_length is not an integer.
+        If levels or max_length is not an integer, or normalize is not a boolean.
     ValueError
-        If levels < 2, max_length < 1, or time_series is not 1D, contains non-finite values or has fewer
+        If levels < 2 or above 2**53, max_length < 1, or time_series is not 1D, contains non-finite values or has fewer
         than two samples.
 
     References
@@ -135,7 +143,8 @@ def corrected_conditional_entropy(
 
     """
     x = validate_series(time_series, keep_integer=True)
-    levels = check_integer("levels", levels, 2)
+    levels = check_integer("levels", levels, 2, 2**53)
+    normalize = check_boolean("normalize", normalize)
     if max_length is not None:
         max_length = check_integer("max_length", max_length, 1)
     check_length(x, 2)

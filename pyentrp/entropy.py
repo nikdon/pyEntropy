@@ -17,7 +17,7 @@ import numpy as np
 from numpy.typing import ArrayLike, NDArray  # noqa: TC002 - resolve annotations at runtime
 
 import pyentrp as pe
-from pyentrp._common.validation import check_integer, validate_series, warn
+from pyentrp._common.validation import check_boolean, check_integer, validate_series, warn
 from pyentrp.measures.sample import count_template_matches
 
 __all__ = [
@@ -208,7 +208,7 @@ def multiscale_entropy(
 @_deprecated("pe.permutation_entropy(x, order=order, delay=delay, normalize=normalize)")
 def permutation_entropy(time_series: ArrayLike, order: int = 3, delay: int = 1, normalize: bool = False) -> float:
     """Return the permutation entropy in bits, or between 0 and 1 if normalized."""
-    return pe.permutation_entropy(_data(time_series), order=order, delay=delay, normalize=normalize)
+    return pe.permutation_entropy(_data(time_series), order=order, delay=delay, normalize=bool(normalize))
 
 
 @_deprecated(
@@ -229,7 +229,7 @@ def weighted_permutation_entropy(
     time_series: ArrayLike, order: int = 2, delay: int = 1, normalize: bool = False
 ) -> float:
     """Return the permutation entropy with every window weighted by its variance."""
-    return pe.weighted_permutation_entropy(_numbers(time_series), order=order, delay=delay, normalize=normalize)
+    return pe.weighted_permutation_entropy(_numbers(time_series), order=order, delay=delay, normalize=bool(normalize))
 
 
 @_deprecated(f"pe.composite_multiscale(x, measure={_SAMPLE_MEASURE}, scales=range(1, scale + 1))", _DEFAULT_R)
@@ -311,8 +311,7 @@ def dispersion_entropy(
     """Return the dispersion entropy in bits, or between 0 and 1 if normalized."""
     if not isinstance(mapping, str):
         raise TypeError(f"mapping must be a string, got {type(mapping).__name__}.")
-    if not isinstance(normalize, (bool, np.bool_)):
-        raise TypeError(f"normalize must be a boolean, got {type(normalize).__name__}.")
+    normalize = check_boolean("normalize", normalize)
     return pe.dispersion_entropy(
         _numbers(time_series),
         classes=check_integer("classes", classes, 2),

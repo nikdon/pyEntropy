@@ -16,6 +16,7 @@ from pyentrp._common.validation import (
     FloatArray,
     IntArray,
     Series,
+    check_boolean,
     check_integer,
     check_length,
     settle,
@@ -143,6 +144,7 @@ class DispersionPatterns:
         m = check_integer("m", m, 1)
         delay = check_integer("delay", delay, 1)
         mapping = DispersionMapping(mapping)
+        fluctuation = check_boolean("fluctuation", fluctuation)
         if fluctuation and m < 2:
             raise ValueError("m must be >= 2 with fluctuation=True (patterns are the m - 1 class changes).")
         settle(self, classes=classes, m=m, delay=delay, mapping=mapping, fluctuation=fluctuation)
@@ -272,7 +274,7 @@ def dispersion_entropy(
     Raises
     ------
     TypeError
-        If classes, m or delay is not an integer.
+        If classes, m or delay is not an integer, or normalize or fluctuation is not a boolean.
     ValueError
         If time_series is not 1D, contains non-finite values or is too short.
         If classes is below 2, or m or delay is below 1.

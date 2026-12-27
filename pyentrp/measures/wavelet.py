@@ -282,7 +282,7 @@ def wavelet_entropy(
     Raises
     ------
     TypeError
-        If levels is not an integer.
+        If levels is not an integer, or normalize is not a boolean.
     ValueError
         If wavelet is unknown, or levels is below 2 or above the largest useful number.
         If time_series is not 1D, contains non-finite values or is too short for two levels.

@@ -20,6 +20,7 @@ from typing import Generic, Protocol
 import numpy as np
 
 import pyentrp as pe
+from pyentrp import compositions
 from pyentrp.measures.slope import slope_pattern_entropy
 
 SERIES = np.random.default_rng(0).standard_normal(300)
@@ -473,6 +474,42 @@ class TestInvalidInput(unittest.TestCase):
             for name in OPTIONS.keys() - {"shannon_entropy"}:
                 with self.subTest(measure=name, dtype=gap.dtype):
                     self.assertRaisesRegex(ValueError, "finite", getattr(pe, name), gap, **REQUIRED.get(name, {}))
+
+    def test_timedelta_means_are_not_truncated(self):
+        values = np.random.default_rng(0).integers(700, 1100, 500)
+        times, floats = values.astype("timedelta64[ms]"), values.astype(float)
+        np.testing.assert_array_equal(pe.coarse_grain(times, scale=2), pe.coarse_grain(floats, scale=2))
+        options = {"measure": compositions.sample_entropy(), "scales": [1, 2, 3]}
+        np.testing.assert_array_equal(pe.multiscale(times, **options), pe.multiscale(floats, **options))
+
+    def test_derived_series_compare_and_hash_by_identity(self):
+        first, second = pe.DerivedSeries(np.arange(3)), pe.DerivedSeries(np.arange(3))
+        self.assertNotEqual(first, second)
+        self.assertEqual(len({first, second}), 2)
+
+    def test_boolean_settings_take_booleans(self):
+        distribution = pe.Distribution.from_counts([1, 2])
+        calls = [partial(f, distribution, normalize="False") for f in (pe.shannon, pe.renyi, pe.tsallis)]
+        calls += [
+            partial(pe.disequilibrium, distribution, normalize="False"),
+            partial(pe.permutation_entropy, SERIES, normalize="False"),
+            partial(pe.lempel_ziv_complexity, SERIES, normalize="False"),
+            partial(pe.corrected_conditional_entropy, np.ones(10), normalize="False"),
+            partial(pe.DispersionPatterns, fluctuation="False"),
+            partial(pe.cosine_similarity_entropy, SERIES, zero_median="False"),
+            partial(pe.multiscale, SERIES, func=np.std, scales=[1], diagnostics="False"),
+        ]
+        # a composition rejects the value when it is made, not when it is called
+        makers = [getattr(compositions, name) for name in compositions.__all__]
+        makers = [make for make in makers if "normalize" in inspect.signature(make).parameters]
+        self.assertGreaterEqual(len(makers), 13)
+        calls += [partial(make, normalize="False") for make in makers]
+        for call in calls:
+            with self.subTest(call=call), self.assertRaisesRegex(TypeError, "must be a boolean, got str"):
+                call()
+        self.assertEqual(
+            pe.permutation_entropy(SERIES, normalize=np.True_), pe.permutation_entropy(SERIES, normalize=True)
+        )
 
     def test_bool_is_not_an_integer(self):
         for call in (partial(pe.sample_entropy, m=True), partial(pe.multiscale, func=np.std, scales=[True, 2])):

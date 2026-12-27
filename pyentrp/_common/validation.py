@@ -89,6 +89,13 @@ def check_integer(name: str, value: SupportsIndex, minimum: int, maximum: int | 
     return value
 
 
+def check_boolean(name: str, value: object) -> bool:
+    """Return a Python bool. Other values raise TypeError, because a text such as "False" is true."""
+    if not isinstance(value, (bool, np.bool_)):
+        raise TypeError(f"{name} must be a boolean, got {type(value).__name__}.")
+    return bool(cast("object", value))
+
+
 def is_integer(value: object) -> TypeGuard[int | np.integer[Any]]:
     """Return True for a Python or NumPy integer."""
     return isinstance(value, (int, np.integer))
@@ -161,7 +168,7 @@ def validate_series(time_series: ArrayLike, keep_integer: bool = False) -> Float
     time_series = as_array(time_series)
     if np.iscomplexobj(time_series):
         raise TypeError("time_series must contain real numbers.")
-    if not (keep_integer and np.issubdtype(time_series.dtype, np.integer)):
+    if not (keep_integer and time_series.dtype.kind in "iu"):
         time_series = time_series.astype(float, copy=False)
 
     if time_series.ndim != 1:
