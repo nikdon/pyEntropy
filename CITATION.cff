@@ -6,13 +6,12 @@ authors:
   - family-names: "Donets"
     given-names: "Nikolay"
     orcid: "https://orcid.org/0009-0008-2912-6615"
-version: 2.3.0
+version: 3.0.0.dev0
 license: Apache-2.0
 repository-code: "https://github.com/nikdon/pyEntropy"
 url: "https://pypi.org/project/pyentrp/"
 abstract: "A NumPy-only Python library for entropy analysis of time series: sample, permutation, multiscale, fuzzy, dispersion and Shannon entropy."
 doi: "10.5281/zenodo.17727789"
-date-released: "2026-10-28"
 keywords:
   - entropy
   - time-series

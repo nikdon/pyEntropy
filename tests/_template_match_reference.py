@@ -1,5 +1,5 @@
 def _brute_match_counts(series, sample_length, tolerance):
-    """Count matching pairs of full windows: (prefix of length L - 1, full length L)."""
+    """Count matching pairs of templates of L samples: (at length L - 1, at length L)."""
     n = len(series)
     n_prefix = 0
     n_full = 0

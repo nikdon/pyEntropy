@@ -1,0 +1,61 @@
+# Builds the documentation and runs the examples in it, and publishes it from master to GitHub Pages.
+# The repository settings must have "GitHub Actions" as the source of Pages.
+
+name: Documentation
+
+on:
+  push:
+    branches: [ "master" ]
+  pull_request:
+    branches: [ "master" ]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+
+    runs-on: ubuntu-latest
+
+    steps:
+    - uses: actions/checkout@v7
+    - name: Set up Python
+      uses: actions/setup-python@v7
+      with:
+        python-version: "3.13"
+    - name: Install Poetry
+      uses: snok/install-poetry@v1
+      with:
+        virtualenvs-create: true
+        virtualenvs-in-project: true
+        installer-parallel: true
+    - name: Install dependencies
+      run: poetry install --no-interaction --only main,docs
+    - name: Run the examples
+      run: poetry run sphinx-build -W --keep-going -b doctest docs docs/_build/doctest
+    - name: Build the pages
+      run: poetry run sphinx-build -W --keep-going -b html docs docs/_build/html
+    - name: Upload the pages
+      if: github.ref == 'refs/heads/master'
+      uses: actions/upload-pages-artifact@v5
+      with:
+        path: docs/_build/html
+
+  deploy:
+
+    if: github.ref == 'refs/heads/master'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    concurrency:
+      group: pages
+
+    steps:
+    - name: Publish
+      id: deployment
+      uses: actions/deploy-pages@v5
