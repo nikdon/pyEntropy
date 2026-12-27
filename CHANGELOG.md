@@ -30,6 +30,7 @@
   `refined_composite_multiscale` and `hierarchical`, on any list of scales and on batches of series.
 - Inspect the statistic, status and number of samples behind each value with `diagnostics=True`.
 - Coarse-grain by the mean or the variance.
+- Time-shift multiscale entropy (Pham, 2017) with `coarse_graining=pe.CoarseGraining.TIME_SHIFT`.
 - Ship type annotations.
 
 ### Differences from 2.x in the new API

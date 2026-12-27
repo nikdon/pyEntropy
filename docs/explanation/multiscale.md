@@ -196,6 +196,34 @@ The number of samples at the largest scale, n / k, determines the reliability of
 standard deviation across realizations of white noise is then about 0.05. For shorter series, use the composite method,
 the refined composite method or a smaller `scale`. A scale with too few samples returns `nan` with a warning.
 
+## Time shift instead of the mean
+
+Averaging weakens the fluctuations that are faster than a block. `coarse_graining=pe.CoarseGraining.TIME_SHIFT` does
+not average: the series at scale k holds every k-th sample of the signal. {func}`~pyentrp.composite_multiscale` then
+returns time-shift multiscale entropy, which Pham introduced in 2017.
+
+Every k-th sample of white noise is again white noise with the same standard deviation. Its sample entropy therefore
+stays the same across scales. With averaging, it falls:
+
+```{testcode}
+x = np.random.default_rng(42).standard_normal(10_000)
+for method in (pe.CoarseGraining.MEAN, pe.CoarseGraining.TIME_SHIFT):
+    curve = pe.composite_multiscale(x, measure=sampen, scales=[1, 2, 5, 10], coarse_graining=method)
+    print(f"{method:10s}", *(f"{v:5.2f}" for v in curve))
+```
+
+```{testoutput}
+mean        2.18  1.84  1.41  1.08
+time_shift  2.18  2.18  2.17  2.19
+```
+
+- **Use:** a question about the dependence between samples that are k steps apart.
+- **Limitation:** aliasing. No filter runs before the selection, so fast fluctuations appear as slower ones.
+
+A statistic with a `delay` setting, such as {class}`~pyentrp.OrdinalPatterns`, also reads samples that are k steps
+apart. {func}`~pyentrp.refined_composite_multiscale` with `TIME_SHIFT` and `pool=pe.pooled_counts` counts the patterns
+of the original series with `delay=k`.
+
 ## Variance instead of the mean
 
 `coarse_graining=pe.CoarseGraining.VARIANCE` replaces each block by its variance instead of its mean, to analyze how the volatility of

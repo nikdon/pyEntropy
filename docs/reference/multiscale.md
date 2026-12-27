@@ -53,6 +53,34 @@ scale 1 yields NaN. A tolerance relative to the standard deviation of the origin
 in a different unit from variance and raises `ValueError`.
 [Costa & Goldberger (2015)](https://doi.org/10.3390/e17031197)
 
+## Time shift instead of the mean
+
+`coarse_graining=pe.CoarseGraining.TIME_SHIFT` replaces each block with its first sample. The series at scale k then
+holds every k-th sample of the signal. With {func}`~pyentrp.composite_multiscale` it is time-shift multiscale entropy,
+the mean of the measure over the k series that start at samples 1 to k
+([Pham (2017)](https://doi.org/10.3390/e19060257)). With {func}`~pyentrp.multiscale` it is plain downsampling.
+
+```{testcode}
+import numpy as np
+import pyentrp as pe
+
+x = np.arange(7)
+for offset in range(3):
+    print(pe.coarse_grain(x[offset:], scale=3, method=pe.CoarseGraining.TIME_SHIFT))
+```
+
+```{testoutput}
+[0. 3. 6.]
+[1. 4.]
+[2. 5.]
+```
+
+For a signal of n samples, each series has `n // k` samples or one more, because an incomplete last block also gives a
+sample. The parameters of a measure behave as in the column Averages of the table above.
+
+No filter removes the fast fluctuations before the samples are selected. Frequencies above half the new sampling rate
+therefore appear as lower frequencies, which is called aliasing.
+
 ## Diagnostics
 
 Every procedure takes `diagnostics=True` and then returns a {class}`~pyentrp.MultiscaleResult`, for any measure:
