@@ -81,6 +81,15 @@ class TestTimeDelayEmbedding(unittest.TestCase):
         self.assertRaises(ValueError, pe.time_delay_embedding, [1, 2], m=2, delay=2)
         self.assertRaises(ValueError, pe.time_delay_embedding, TIME_SERIES, m=20, delay=10)
 
+    def test_too_short_series_gives_nan_in_a_multiscale_procedure(self):
+        def windows(series):
+            return pe.time_delay_embedding(series, m=3, delay=1).sum()
+
+        self.assertRaises(pe.InsufficientDataError, pe.time_delay_embedding, [1, 2], m=3, delay=1)
+        with self.assertWarns(RuntimeWarning):
+            values = pe.multiscale(range(12), scales=[1, 6], func=windows)
+        np.testing.assert_array_equal(values, [165.0, np.nan])
+
     def test_is_a_read_only_view_that_can_be_copied(self):
         """Share the memory of the series; a copy is writable."""
         x = np.arange(12.0)

@@ -13,7 +13,7 @@ import numpy as np
 from numpy.lib.stride_tricks import sliding_window_view
 from numpy.typing import ArrayLike, NDArray  # noqa: TC002
 
-from pyentrp._common.validation import FloatArray, Series, check_integer, check_unmasked
+from pyentrp._common.validation import FloatArray, Series, check_integer, check_length, check_unmasked
 
 
 def as_float_without_integer_offset(x: Series) -> FloatArray:
@@ -106,5 +106,8 @@ def time_delay_embedding(time_series: ArrayLike, *, m: SupportsIndex, delay: Sup
     m = check_integer("m", m, 1)
     delay = check_integer("delay", delay, 1)
     check_unmasked(time_series)
-    view = sliding_window_view(time_series, window_shape=window_length(m, delay))
+    window = window_length(m, delay)
+    if np.ndim(time_series) == 1:  # InsufficientDataError, so that a multiscale procedure gives NaN
+        check_length(np.asarray(time_series), window)
+    view = sliding_window_view(time_series, window_shape=window)
     return view[:, ::delay] if delay > 1 else view
