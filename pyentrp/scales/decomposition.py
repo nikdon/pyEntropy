@@ -17,7 +17,7 @@ from numpy.typing import ArrayLike, NDArray  # noqa: TC002 - resolve annotations
 
 from pyentrp._common.batch import read_only_view
 from pyentrp._common.signal import as_float_without_integer_offset, integer_offset
-from pyentrp._common.validation import FloatArray, Series, check_integer, validate_series
+from pyentrp._common.validation import FloatArray, IntArray, Series, check_integer, validate_series
 from pyentrp.measure import DerivedSeries, SeriesKind
 from pyentrp.scales.result import MultiscaleStatus
 
@@ -203,7 +203,7 @@ class Grid:
     cells: Callable[[Series, int], Iterator[Cell]]  # takes the series and the shortest length that can be computed on
 
 
-def _check_scales(scales: Sequence[SupportsIndex]) -> tuple[int, ...]:
+def _check_scales(scales: Sequence[SupportsIndex] | IntArray) -> tuple[int, ...]:
     if isinstance(scales, (set, frozenset, dict)) or not np.iterable(scales):
         raise TypeError("scales must be an ordered sequence of positive integers.")
     grid = tuple(check_integer("scale", value, 1) for value in scales)
@@ -218,7 +218,7 @@ def _check_scales(scales: Sequence[SupportsIndex]) -> tuple[int, ...]:
 _Offsets = Literal["first", "all", "long_enough"]
 
 
-def scale_grid(scales: Sequence[SupportsIndex], method: CoarseGraining, offsets: _Offsets) -> Grid:
+def scale_grid(scales: Sequence[SupportsIndex] | IntArray, method: CoarseGraining, offsets: _Offsets) -> Grid:
     """Return the grid of the coarse-grained series at each scale, with the wanted offsets."""
     derivation = _derivation(CoarseGraining(method))
     grid = _check_scales(scales)

@@ -24,7 +24,14 @@ from numpy.typing import ArrayLike  # noqa: TC002 - resolve annotations at runti
 
 from pyentrp._common.batch import Features, as_scalar, batch_series, empty_values, read_only_view, store
 from pyentrp._common.signal import integer_offset
-from pyentrp._common.validation import FloatArray, InsufficientDataError, Series, validate_series, warn
+from pyentrp._common.validation import (
+    FloatArray,
+    InsufficientDataError,
+    IntArray,
+    Series,
+    validate_series,
+    warn,
+)
 from pyentrp.measure import DerivedSeries, FittedStatistic, Measure, Statistic, fit_statistic
 from pyentrp.scales.decomposition import CoarseGraining, Grid, scale_grid, tree_grid
 from pyentrp.scales.result import MultiscaleResult, MultiscaleStatus
@@ -219,7 +226,7 @@ def _as_measure(measure: Measure[Any, Any] | None, func: ScalarFunction | None) 
 def multiscale(
     time_series: ArrayLike,
     *,
-    scales: Sequence[SupportsIndex],
+    scales: Sequence[SupportsIndex] | IntArray,
     measure: Measure[Any, Any] | None = None,
     func: ScalarFunction | None = None,
     axis: SupportsIndex | None = None,
@@ -230,7 +237,7 @@ def multiscale(
 def multiscale(
     time_series: ArrayLike,
     *,
-    scales: Sequence[SupportsIndex],
+    scales: Sequence[SupportsIndex] | IntArray,
     measure: Measure[Any, dict[str, float]],
     func: None = None,
     axis: SupportsIndex | None = None,
@@ -241,7 +248,7 @@ def multiscale(
 def multiscale(
     time_series: ArrayLike,
     *,
-    scales: Sequence[SupportsIndex],
+    scales: Sequence[SupportsIndex] | IntArray,
     measure: Measure[Any, float] | None = None,
     func: ScalarFunction | None = None,
     axis: SupportsIndex | None = None,
@@ -251,7 +258,7 @@ def multiscale(
 def multiscale(
     time_series: ArrayLike,
     *,
-    scales: Sequence[SupportsIndex],
+    scales: Sequence[SupportsIndex] | IntArray,
     measure: Measure[Any, Any] | None = None,
     func: ScalarFunction | None = None,
     axis: SupportsIndex | None = None,
@@ -267,7 +274,7 @@ def multiscale(
     ----------
     time_series : array_like
         Finite values: one series, or several if `axis` is given.
-    scales : sequence of int
+    scales : sequence or array of int
         Distinct block lengths, at least 1. The results are in the order of `scales`.
     measure : Measure, optional
         A statistic and a functional of its value. The statistic is calibrated once on each original series.
@@ -327,7 +334,7 @@ def multiscale(
 def composite_multiscale(
     time_series: ArrayLike,
     *,
-    scales: Sequence[SupportsIndex],
+    scales: Sequence[SupportsIndex] | IntArray,
     measure: Measure[Any, Any] | None = None,
     func: ScalarFunction | None = None,
     axis: SupportsIndex | None = None,
@@ -338,7 +345,7 @@ def composite_multiscale(
 def composite_multiscale(
     time_series: ArrayLike,
     *,
-    scales: Sequence[SupportsIndex],
+    scales: Sequence[SupportsIndex] | IntArray,
     measure: Measure[Any, dict[str, float]],
     func: None = None,
     axis: SupportsIndex | None = None,
@@ -349,7 +356,7 @@ def composite_multiscale(
 def composite_multiscale(
     time_series: ArrayLike,
     *,
-    scales: Sequence[SupportsIndex],
+    scales: Sequence[SupportsIndex] | IntArray,
     measure: Measure[Any, float] | None = None,
     func: ScalarFunction | None = None,
     axis: SupportsIndex | None = None,
@@ -359,7 +366,7 @@ def composite_multiscale(
 def composite_multiscale(
     time_series: ArrayLike,
     *,
-    scales: Sequence[SupportsIndex],
+    scales: Sequence[SupportsIndex] | IntArray,
     measure: Measure[Any, Any] | None = None,
     func: ScalarFunction | None = None,
     axis: SupportsIndex | None = None,
@@ -422,7 +429,7 @@ def composite_multiscale(
 def refined_composite_multiscale(
     time_series: ArrayLike,
     *,
-    scales: Sequence[SupportsIndex],
+    scales: Sequence[SupportsIndex] | IntArray,
     measure: Measure[S, Any],
     pool: _Pool[S] | None = None,
     axis: SupportsIndex | None = None,
@@ -433,7 +440,7 @@ def refined_composite_multiscale(
 def refined_composite_multiscale(
     time_series: ArrayLike,
     *,
-    scales: Sequence[SupportsIndex],
+    scales: Sequence[SupportsIndex] | IntArray,
     measure: Measure[S, dict[str, float]],
     pool: _Pool[S] | None = None,
     axis: SupportsIndex | None = None,
@@ -444,7 +451,7 @@ def refined_composite_multiscale(
 def refined_composite_multiscale(
     time_series: ArrayLike,
     *,
-    scales: Sequence[SupportsIndex],
+    scales: Sequence[SupportsIndex] | IntArray,
     measure: Measure[S, float],
     pool: _Pool[S] | None = None,
     axis: SupportsIndex | None = None,
@@ -454,7 +461,7 @@ def refined_composite_multiscale(
 def refined_composite_multiscale(
     time_series: ArrayLike,
     *,
-    scales: Sequence[SupportsIndex],
+    scales: Sequence[SupportsIndex] | IntArray,
     measure: Measure[S, Any],
     pool: _Pool[S] | None = None,
     axis: SupportsIndex | None = None,
