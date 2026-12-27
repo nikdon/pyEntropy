@@ -101,7 +101,7 @@ of `m + 1` samples match, so the series is too short for these parameters.
 If the coarse-grained series at a scale is shorter than the minimum length of the measure, the value is `nan` and one
 `RuntimeWarning` is issued. If the coarse-grained series is just long enough, the value is finite but meaningless. For
 example, permutation entropy with the default `order=3` needs 3 samples. With 30 samples, {func}`~pyentrp.multiscale`
-returns 0.0 at scales 8 to 10, where only 3 samples remain. [Choose the largest scale](choose-parameters.md#scale) by
+returns 0.0 at scales 8 to 10, where only 3 samples remain. [Choose the largest scale](choose-parameters.md#scales) by
 the number of remaining samples.
 
 Sample entropy also returns `inf` at a scale without matches. {func}`~pyentrp.refined_composite_multiscale` pools the

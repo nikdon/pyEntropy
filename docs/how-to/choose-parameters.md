@@ -11,7 +11,7 @@ too large. It also shows how to test the robustness of a conclusion.
 | `order` | permutation entropy and related | 3 | only two patterns, up and down | too few samples per pattern |
 | `delay` | ordinal and dispersion patterns | 1 | noise determines the order | at a multiple of the period, the noise alone determines the order |
 | `classes` | dispersion entropy | 3 | little information about the amplitude | too few samples per pattern |
-| `scale` | multiscale functions | see below | | erratic values, `inf` or `nan` |
+| `scales` | multiscale functions | see below | | erratic values, `inf` or `nan` |
 
 ## Test the robustness of a conclusion
 
@@ -150,10 +150,10 @@ Start with `classes=3`. The conclusion holds from 2 to 6 classes, so a small num
 example. With 10 classes and `m=3` there are 1,000 possible patterns, as many as samples, and white noise gives
 0.91. Limit the number of classes according to [the length of the series](#the-length-of-the-series).
 
-## scale
+## scales
 
-At scale k the coarse-grained series has `n // k` samples. Apply the recommendations for [the length of the
-series](#the-length-of-the-series) to this number. The default scale of 20 requires 4,000 samples for sample entropy
+At scale k, a block mean series has `n // k` samples. Apply the recommendations for [the length of the
+series](#the-length-of-the-series) to this number. A largest scale of 20 requires 4,000 samples for sample entropy
 with `m=2`.
 
 With 1,000 samples of white noise, scale 5 leaves 200 samples, and the values at scales 1 to 5 form a smooth curve: 2.2,
