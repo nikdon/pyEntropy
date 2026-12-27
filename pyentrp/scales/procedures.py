@@ -260,7 +260,8 @@ def multiscale(
 ) -> FloatArray | Features | MultiscaleResult:
     """Evaluate a measure on the coarse-grained series at each scale (Costa et al.).
 
-    At scale k, each block of k samples is replaced by its mean or variance. An incomplete last block is dropped.
+    At scale k, each block of k samples gives one sample: its mean, its variance or its first sample. Only
+    TIME_SHIFT also uses an incomplete last block.
 
     Parameters
     ----------
@@ -281,6 +282,9 @@ def multiscale(
         MEAN summarizes each block by its mean (Costa et al. 2002), VARIANCE by its unbiased variance (Costa &
         Goldberger 2015).
         The mean at scale 1 is the series itself. The variance at scale 1 is undefined and gives NaN.
+        TIME_SHIFT keeps the first sample of each block, which is plain downsampling here. With
+        `composite_multiscale` it is time-shift multiscale entropy (Pham 2017). It applies no filter, so frequencies
+        above half the new sampling rate appear as lower ones (aliasing).
     diagnostics : bool, default=False
         Return a `MultiscaleResult`, which also holds the value of the statistic behind each result.
 
@@ -394,12 +398,19 @@ def composite_multiscale(
     ----------
     .. [1] Wu, S.-D., Wu, C.-W., Lin, S.-G., Wang, C.-C., & Lee, K.-Y. (2013). Time series
            analysis using composite multiscale entropy. Entropy, 15(3), 1069-1084.
+    .. [2] Pham, T. D. (2017). Time-shift multiscale entropy analysis of physiological signals.
+           Entropy, 19(6), 257.
 
     Examples
     --------
     >>> import numpy as np
     >>> composite_multiscale([1, 3, 5, 7, 9, 11], scales=[1, 2], func=np.max)
     array([11.,  9.])
+
+    With TIME_SHIFT, the two series at scale 2 are the samples 1, 5, 9 and 3, 7, 11.
+
+    >>> composite_multiscale([1, 3, 5, 7, 9, 11], scales=[2], func=np.max, coarse_graining="time_shift")
+    array([10.])
 
     """
     measure = _as_measure(measure, func)

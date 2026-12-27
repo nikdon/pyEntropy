@@ -124,6 +124,7 @@ assert_type(adaptive, pe.Measure[int, float])
 
 # utilities
 coarse: NDArray[np.float64] = pe.coarse_grain(x, scale=2, method=pe.CoarseGraining.VARIANCE)
+shifted: NDArray[np.float64] = pe.coarse_grain(x, scale=2, method=pe.CoarseGraining.TIME_SHIFT)
 embedded: NDArray[np.float64] = pe.time_delay_embedding(x, m=3, delay=np.int64(2)).copy()
 
 relative = pe.sample_entropy([1.0, 2.0, 3.0, 4.0], tolerance=pe.StandardDeviationTolerance(0.1))

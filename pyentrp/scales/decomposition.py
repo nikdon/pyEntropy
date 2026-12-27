@@ -23,14 +23,17 @@ from pyentrp.scales.result import MultiscaleStatus
 
 
 class CoarseGraining(StrEnum):
-    """How a multiscale procedure summarizes each block of samples.
+    """How a multiscale procedure derives one sample from each block of samples.
 
     - MEAN: the mean of the block.
     - VARIANCE: the unbiased variance of the block.
+    - TIME_SHIFT: the first sample of the block, so that the series at scale k holds every k-th sample (Pham 2017).
+      An incomplete last block also gives a sample.
     """
 
     MEAN = "mean"
     VARIANCE = "variance"
+    TIME_SHIFT = "time_shift"
 
     __repr__ = Enum.__str__
 
@@ -49,9 +52,11 @@ def coarse_grain(
     time_series : array_like
         1D series of finite values.
     scale : int
-        Length of the blocks, at least 1, and at least 2 for the variance. An incomplete last block is dropped.
+        Length of the blocks, at least 1, and at least 2 for the variance. An incomplete last block is dropped,
+        except by TIME_SHIFT.
     method : CoarseGraining, default=CoarseGraining.MEAN
-        MEAN gives the mean of each block, and VARIANCE its unbiased variance.
+        MEAN gives the mean of each block, and VARIANCE its unbiased variance. TIME_SHIFT gives the first sample of
+        each block.
 
     Returns
     -------
@@ -72,6 +77,8 @@ def coarse_grain(
     array([2., 6.])
     >>> coarse_grain([1, 3, 5, 7, 9], scale=2, method=CoarseGraining.VARIANCE)
     array([2., 2.])
+    >>> coarse_grain([1, 3, 5, 7, 9], scale=2, method=CoarseGraining.TIME_SHIFT)
+    array([1., 5., 9.])
 
     """
     x = validate_series(time_series, keep_integer=True)
@@ -141,6 +148,11 @@ def _row_variances(blocks: FloatArray) -> FloatArray:
     return np.var(differences, axis=1, ddof=1)
 
 
+def _every_kth(x: Series, scale: int) -> Series:
+    """Return the first sample of each block, also of an incomplete last one. The samples keep their dtype."""
+    return x[::scale]
+
+
 def _half_sum(a: FloatArray, b: FloatArray) -> FloatArray:
     """Average pairs without losing subnormal inputs or overflowing the intermediate sum."""
     with np.errstate(over="ignore"):
@@ -158,6 +170,7 @@ class _Derivation:
     derive: Callable[[Series, int], Series]  # takes the series from its offset on, and the scale
     kind: SeriesKind
     min_scale: int = 1  # the derived series is undefined below this scale
+    complete_blocks: bool = True  # False: an incomplete last block also gives a sample
 
 
 def _derivation(method: CoarseGraining) -> _Derivation:
@@ -166,6 +179,8 @@ def _derivation(method: CoarseGraining) -> _Derivation:
             return _Derivation(_block_means, SeriesKind.MEAN)
         case CoarseGraining.VARIANCE:
             return _Derivation(_block_variances, SeriesKind.VARIANCE, min_scale=2)
+        case CoarseGraining.TIME_SHIFT:
+            return _Derivation(_every_kth, SeriesKind.MEAN, complete_blocks=False)
 
 
 @dataclass(frozen=True, slots=True)
@@ -227,9 +242,11 @@ def _scale_cells(
                 wanted, required = scale, scale
             case "long_enough":
                 wanted, required = scale, 1
-        # Offset j leaves (len(x) - j) // scale samples, so the largest offsets are the first to become too short.
-        usable = min(wanted, len(x) - scale * min_length + 1)
-        n_samples = len(x) // scale
+        # The first derived sample needs `span` input samples, and each further one `scale` more. Offset j leaves
+        # j input samples less, so the largest offsets are the first to become too short.
+        span = scale if derivation.complete_blocks else 1
+        usable = min(wanted, len(x) - ((min_length - 1) * scale + span) + 1)
+        n_samples = (len(x) - span) // scale + 1
         if usable >= required:
             yield Cell(scale, n_samples, _offset_series(x, scale, derivation, usable))
         else:
