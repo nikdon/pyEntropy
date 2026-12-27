@@ -421,7 +421,7 @@ def composite_multiscale(
 
     With TIME_SHIFT, the two series at scale 2 are the samples 1, 5, 9 and 3, 7, 11.
 
-    >>> composite_multiscale([1, 3, 5, 7, 9, 11], scales=[2], func=np.max, coarse_graining="time_shift")
+    >>> composite_multiscale([1, 3, 5, 7, 9, 11], scales=[2], func=np.max, coarse_graining=CoarseGraining.TIME_SHIFT)
     array([10.])
 
     """
