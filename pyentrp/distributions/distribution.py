@@ -22,6 +22,7 @@ from pyentrp._common.validation import (
     IntArray,
     all_uint64,
     check_integer,
+    check_unmasked,
     freeze,
     is_integer,
     is_list_or_tuple,
@@ -146,6 +147,7 @@ class Distribution:
         outcome_space: tuple[object, ...] | str | None = None,
     ) -> Distribution:
         """Construct from nonnegative integer counts of observations."""
+        check_unmasked(counts, "Counts, weights and probabilities")
         values = np.array(counts, copy=True)
         if is_list_or_tuple(counts) and values.ndim == 1:
             if values.size == 0:
@@ -309,6 +311,7 @@ def _outcome_array(outcomes: ArrayLike) -> Outcomes:
 
 
 def _real_array(values: ArrayLike) -> FloatArray:
+    check_unmasked(values, "Counts, weights and probabilities")
     array = np.asarray(values)
     if array.dtype.kind not in "biuf":
         raise TypeError("Weights and probabilities must be real numbers.")

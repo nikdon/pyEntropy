@@ -104,10 +104,10 @@ def is_list_or_tuple(raw: object) -> bool:
     return isinstance(raw, (list, tuple))
 
 
-def check_unmasked(raw: object) -> None:
+def check_unmasked(raw: object, name: str = "time_series") -> None:
     """Raise ValueError if a value is masked. A conversion to an array would use the value under the mask."""
     if np.ma.is_masked(raw):
-        raise ValueError("time_series must not contain masked values.")
+        raise ValueError(f"{name} must not contain masked values.")
 
 
 def _check_numbers(array: NDArray[Any]) -> None:

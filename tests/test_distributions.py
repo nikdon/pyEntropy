@@ -272,6 +272,14 @@ class PatternStatisticTests(unittest.TestCase):
         self.assertEqual(actual[1], permutation_entropy(x))
 
 
+class TestMaskedInput(unittest.TestCase):
+    def test_rejects_masked_values(self) -> None:
+        values = np.ma.array([1, 2, 30], mask=[0, 0, 1])
+        for constructor in (Distribution.from_counts, Distribution.from_weights, Distribution.from_probabilities):
+            with self.subTest(constructor=constructor.__name__):
+                self.assertRaisesRegex(ValueError, "masked", constructor, values)
+
+
 class TestProbabilitiesInSinglePrecision(unittest.TestCase):
     def test_accepts_the_rounding_of_the_type(self) -> None:
         rng = np.random.default_rng(0)
