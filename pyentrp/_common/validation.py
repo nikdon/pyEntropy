@@ -111,7 +111,7 @@ def check_unmasked(raw: object, name: str = "time_series") -> None:
 
 
 def _check_numbers(array: NDArray[Any]) -> None:
-    """Raise for values that a conversion to float would turn into other numbers: text and missing times."""
+    """Raise for text and missing times, which a conversion to float would turn into ordinary numbers."""
     match array.dtype.kind:
         case "S" | "U":
             raise TypeError("time_series must contain real numbers.")

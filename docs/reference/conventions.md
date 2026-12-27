@@ -61,8 +61,8 @@ The symbols of the literature for the terms and parameters of this package:
 
 ## Input
 
-- The series of a measure must be finite. A measure raises an error for a masked value, `NaT` and text, because a
-  conversion to numbers would replace each of them by a number that the recording does not contain.
+- The series of a measure must be finite. A measure raises an error for a masked value, `NaT` and text. A conversion
+  to numbers would use the value under a mask, turn `NaT` into a number and read text as a number.
 - Named functions take one-dimensional lists or arrays. Measures and multiscale functions
   also accept batches with an explicit `axis` for time.
 - The minimum number of samples depends on the measure and its parameters.
